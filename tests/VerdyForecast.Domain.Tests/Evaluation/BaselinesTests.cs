@@ -40,5 +40,5 @@ public class BaselinesTests
 
     [Fact]
     public void LeagueFrequency_UndefinedResult_Throws() =>
-        Should.Throw<ArgumentOutOfRangeException>(() => Baselines.LeagueFrequency([MatchOutcome.Draw, (MatchOutcome)99]));
+        Should.Throw<ArgumentOutOfRangeException>(() => Baselines.LeagueFrequency([MatchOutcome.Draw, (MatchOutcome)99])).ParamName.ShouldBe("pastResults");
 }

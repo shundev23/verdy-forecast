@@ -34,7 +34,9 @@
 
 - `sdk.version` は、インストールした .NET 10 SDK に合わせて調整する。
 - xUnit v3 は 4.0 から、既定で MTP v2 を使う。
-- カバレッジは MTP 用の拡張（`Microsoft.Testing.Extensions.CodeCoverage`）で取る。Coverlet の従来の使い方は MTP では使えない。
+- カバレッジは MTP 用の Coverlet（`coverlet.MTP`、MIT）で取る。従来の `coverlet.collector`（VSTest 用）は MTP では使えない。`Microsoft.Testing.Extensions.CodeCoverage` は Microsoft 独自のライセンスなので使わない（Phase 2 の完了確認で決定）。
+- ミューテーションテストの Stryker.NET は、リポジトリ専用のツール（リポジトリ直下の `dotnet-tools.json` でバージョンを固定）。設定は `tests/VerdyForecast.Domain.Tests/stryker-config.json`（対象は Domain、MTP のランナー、並列数1、80% を下回ると失敗）。時間がかかり、CI の無料枠の分数を使うので、CI では動かさない。
+- MTP 用のランナーはプレビュー版で、同じコードとテストでも、実行するたびに判定が変わることがある（Phase 2 の完了確認では、並列数8で 93.50%〜95.74% にぶれた。くわしくは `docs/evaluation-records/2026-11-28-phase2.md`）。並列数1のほうが安定したので、設定で1にしている。生き残った書き換えは、Stryker の判定だけで決めずに、その書き換えを手でソースに入れて `dotnet test` を動かし、本当にテストで見つけられないかを確かめてから扱いを決める（終わったら元に戻して、`git status` で src に変更が残っていないことを確かめる）。静的な値（`static readonly` のフィールドなど）の書き換えは、並列数1でも「どのテストで検出したか」の記録が合わないことがあるので、「検出」の判定も1件ずつの証拠にはしない（必ず見つけるテストがあるかを確かめるか、手で確かめる）。
 
 ## よく使うコマンド
 
@@ -48,12 +50,13 @@ dotnet test
 # プロジェクトを指定する
 dotnet test --project tests/VerdyForecast.Domain.Tests
 
-# カバレッジを取る
-dotnet test --coverage --coverage-output-format cobertura
+# カバレッジを取る（Domain。cobertura 形式。結果は --results-directory に出る）
+dotnet test --project tests/VerdyForecast.Domain.Tests --coverlet --coverlet-output-format cobertura --coverlet-include "[VerdyForecast.Domain]*"
 
-# ミューテーションテスト（Domain。MTP 用のランナーは Stryker.NET 4.13 からのプレビュー機能）
+# ミューテーションテスト（Domain。MTP 用のランナーはプレビュー機能。設定は stryker-config.json）
+dotnet tool restore
 cd tests/VerdyForecast.Domain.Tests
-dotnet stryker --test-runner mtp
+dotnet tool run dotnet-stryker
 
 # 画面のテスト
 cd src/web
@@ -73,6 +76,7 @@ npx playwright test
 - テストから Azure のサービスや外部の API に接続しない。外部 API の応答は、作り物の JSON で再現する。
 - ランダムな値を使う計算は、シードを固定する。
 - 1つのテストでは1つのことを確かめる。名前は「何を・どんな条件で・どうなるか」が分かるようにする（例: `Submit_AfterKickoff_IsRejected`）。
+- プログラムの誤り（null や定義されていない列挙値を渡すなど）で出す例外は、型と `ParamName`（どの引数か）を確かめる。メッセージの文言はテストで固定しない（開発者向けで、ログにしか出ないため。API の応答にも入れない）。ミューテーションテストで文言の書き換えが生き残っても、テストは足さずに記録に理由を書く。画面や API に出す文言は `DomainError` の Message で、こちらは `DomainErrorCatalogTests` で形を確かめている。
 - Testcontainers を使うテストは、Docker Desktop が起動している必要がある。CI では Microsoft がホストする Linux のエージェントで動かす。
 
 ## データリーケージのテスト

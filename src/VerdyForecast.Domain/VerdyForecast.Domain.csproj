@@ -1,3 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+  <ItemGroup>
+    <!-- 内部の計算（連立一次方程式を解く LinearSolver など）を、単体テストで直接確かめるため -->
+    <InternalsVisibleTo Include="VerdyForecast.Domain.Tests" />
+  </ItemGroup>
+
 </Project>

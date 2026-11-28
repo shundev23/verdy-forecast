@@ -39,5 +39,5 @@ public class TagTests
 
     [Fact]
     public void Create_UndefinedKind_Throws() =>
-        Should.Throw<ArgumentOutOfRangeException>(() => Tag.Create(Make.NameOf("タグ"), (TagKind)99));
+        Should.Throw<ArgumentOutOfRangeException>(() => Tag.Create(Make.NameOf("タグ"), (TagKind)99)).ParamName.ShouldBe("kind");
 }

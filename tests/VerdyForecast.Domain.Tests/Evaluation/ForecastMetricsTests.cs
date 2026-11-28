@@ -96,11 +96,11 @@ public class ForecastMetricsTests
 
     [Fact]
     public void ForMatch_UndefinedOutcome_Throws() =>
-        Should.Throw<ArgumentOutOfRangeException>(() => ForecastMetrics.ForMatch(Match(0.5, 0.3, 0.2), (MatchOutcome)99));
+        Should.Throw<ArgumentOutOfRangeException>(() => ForecastMetrics.ForMatch(Match(0.5, 0.3, 0.2), (MatchOutcome)99)).ParamName.ShouldBe("actual");
 
     [Fact]
     public void ForTeam_UndefinedOutcome_Throws() =>
-        Should.Throw<ArgumentOutOfRangeException>(() => ForecastMetrics.ForTeam(Team(0.5, 0.3, 0.2), (TeamOutcome)99));
+        Should.Throw<ArgumentOutOfRangeException>(() => ForecastMetrics.ForTeam(Team(0.5, 0.3, 0.2), (TeamOutcome)99)).ParamName.ShouldBe("actual");
 
     [Theory]
     [InlineData(2, 1, 2, 1, true, true)]

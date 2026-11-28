@@ -59,6 +59,19 @@ public class DataLeakageTests
     }
 
     [Fact]
+    public void Forecast_AfterAddingPreviousSeasonMatchAfterKickoff_IsExactlyTheSame()
+    {
+        // 2024年のシーズンの試合が、2025年のシーズンの最後の試合（3月25日）より後に組まれていて、結果も入っている（延期のあとの日程の誤りなど）。
+        // シーズンの順番は最初の試合の日時で決めるので 2024年 → 2025年のまま。キックオフより後の試合なので、材料にもならない
+        var scenario = ForecastScenario.Create();
+        var before = Forecast(scenario);
+
+        scenario.AddFinished("2024", new(2025, 3, 29, 5, 0, 0, TimeSpan.Zero), Team1, Team2, 3, 0);
+
+        ShouldBeExactlyTheSame(Forecast(scenario), before);
+    }
+
+    [Fact]
     public void Forecast_AfterAddingDataFromBeforeKickoff_Changes()
     {
         // このテストのしかけが、本当の変化を見落とさないことの確認。キックオフより前のデータを足すと、予想は変わる

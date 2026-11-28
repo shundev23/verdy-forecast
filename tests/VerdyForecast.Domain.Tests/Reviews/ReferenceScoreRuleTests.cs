@@ -79,7 +79,7 @@ public class ReferenceScoreRuleTests
     [Fact]
     public void CalculateV1_UndefinedPosition_Throws() =>
         Should.Throw<ArgumentOutOfRangeException>(() =>
-            ReferenceScoreRule.CalculateV1(Make.AppearanceOf(_playerId), (Position)99, Make.TeamScoreOf(1, 1)));
+            ReferenceScoreRule.CalculateV1(Make.AppearanceOf(_playerId), (Position)99, Make.TeamScoreOf(1, 1))).ParamName.ShouldBe("position");
 
     private static decimal? Calculate(PlayerAppearance appearance, Position position, int goalsFor, int goalsAgainst) =>
         ReferenceScoreRule.CalculateV1(appearance, position, Make.TeamScoreOf(goalsFor, goalsAgainst))?.Value;

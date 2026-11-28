@@ -50,7 +50,7 @@ public class OutcomeProbabilitiesTests
 
     [Fact]
     public void ForTeam_UndefinedSide_Throws() =>
-        Should.Throw<ArgumentOutOfRangeException>(() => MatchOutcomeProbabilities.Create(0.5, 0.3, 0.2).ShouldSucceed().ForTeam((Side)99));
+        Should.Throw<ArgumentOutOfRangeException>(() => MatchOutcomeProbabilities.Create(0.5, 0.3, 0.2).ShouldSucceed().ForTeam((Side)99)).ParamName.ShouldBe("side");
 
     [Fact]
     public void TeamOutcomeProbabilities_Create_ValidProbabilities_Succeeds()

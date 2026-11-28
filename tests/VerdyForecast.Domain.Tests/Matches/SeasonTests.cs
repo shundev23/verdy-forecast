@@ -30,6 +30,9 @@ public class SeasonTests
     [InlineData("2026-2")]
     [InlineData("2026/27")]
     [InlineData("2026-2a")]
+
+    // 数字でない文字を読み飛ばすと「2」になり、次の年（2002）の下2桁と合ってしまう形
+    [InlineData("2001-2x")]
     [InlineData("2026-27-28")]
     [InlineData("20a6")]
     [InlineData("２０２５")]

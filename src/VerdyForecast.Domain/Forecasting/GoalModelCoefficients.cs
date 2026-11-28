@@ -33,7 +33,8 @@ public sealed record GoalModelCoefficients
     /// <summary>試合前の Elo から、両チームの期待得点を出す。</summary>
     public Result<ExpectedGoals> ExpectedGoalsFor(double homeRating, double awayRating)
     {
-        if (!double.IsFinite(homeRating) || !double.IsFinite(awayRating))
+        // GoalObservation と同じ判定。差が有限なら、どちらの値も有限。それぞれが有限でも、差があふれる値は弾く
+        if (!double.IsFinite(homeRating - awayRating))
         {
             return Result.Failure<ExpectedGoals>(ForecastErrors.InvalidRating);
         }

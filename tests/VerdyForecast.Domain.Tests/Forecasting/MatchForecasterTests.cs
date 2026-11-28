@@ -207,6 +207,18 @@ public class MatchForecasterTests
             .ShouldFailWith(ForecastErrors.InvalidExpectedGoals);
     }
 
+    [Fact]
+    public void Create_PreviousSeasonMatchAfterNextSeasonStarted_FailsWithOutOfOrder()
+    {
+        // 2024年のシーズンの試合が、2025年の開幕（3月1日）より後に行われた（日程の誤りなど）。
+        // Elo をキックオフの順に計算できないので、黙って計算を続けずに失敗を返す
+        var scenario = ForecastScenario.Create();
+        scenario.AddFinished("2024", new(2025, 3, 5, 5, 0, 0, TimeSpan.Zero), Team1, Team2, 1, 0);
+
+        MatchForecaster.Create(scenario.Target, scenario.History, Model(), new FakeTimeProvider(_backtestNow))
+            .ShouldFailWith(RatingErrors.OutOfOrder);
+    }
+
     private static Forecast Forecast(ForecastScenario scenario, DateTimeOffset now) =>
         MatchForecaster.Create(scenario.Target, scenario.History, Model(), new FakeTimeProvider(now)).ShouldSucceed();
 }
