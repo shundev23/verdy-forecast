@@ -80,18 +80,32 @@ verdy-forecast/
 - Api と Functions が Infrastructure を参照してよいのは、`Program.cs` での DI の登録だけ。エンドポイントや関数の中から Infrastructure の型を直接使わない。
 - 依存ルールは `tests/VerdyForecast.ArchitectureTests`（ArchUnitNET）で自動チェックする。ルールを破るコードはテストで落ちる。
 
-## ポート（Application に置くインターフェース）の例
+## ポート（Application に置くインターフェース）
+
+置き場所は `src/VerdyForecast.Application/Ports/`（作業指示書 3-1）。
 
 | ポート | 役割 | 実装（Infrastructure） |
 |---|---|---|
-| `IMatchRepository` など各リポジトリ | 試合、予想、レビューなどの保存と取得 | EF Core |
-| `IMatchResultSource` | 全チームの試合結果の取得 | API-Football（だめなら Wikipedia や CSV に差し替える） |
-| `IRawDataStore` | 取得データの原本の保存とハッシュの記録 | Blob Storage |
-| `ITagSuggester` | メモとスタッツから戦術タグの候補を出す | Azure AI Language |
-| `IEventPublisher` | 「試合が終わった」などのメッセージを送る | Storage のキュー |
+| `IMatchRepository`、`ITeamRepository` | 試合とチームの保存と取得。取得元での ID（`ExternalId`）と一緒に持ち、取得元ごとに別の ID を足せる | EF Core |
+| `IPlayerRepository`、`ITagRepository` | 選手名簿と、戦術タグのマスタの取得（登録と変更は、画面 S6 のユースケースを作るときに足す） | EF Core |
+| `IMyPredictionRepository`、`IMatchReviewRepository` | 自分の予想と、試合後のレビューの保存と取得（どちらも1試合に1つ） | EF Core |
+| `IForecastRepository`、`IModelVersionRepository` | モデルの予想の保存と取得と、モデルのバージョンの取得 | EF Core |
+| `ITeamRatingRepository`、`IEvaluationRepository` | 試合ごとのレーティングの変化と、答え合わせの結果（計算し直したら置き換える） | EF Core |
+| `IAuditLog`、`IProcessedMessageStore` | 監査ログ（変わった項目は列挙型で、値とメモの本文は入れない）と、処理済みのメッセージ（二重処理の防止） | EF Core |
+| `IUnitOfWork` | 1回のユースケースの書き込みを、1つのトランザクションで保存する | EF Core |
+| `IMatchResultSource` | 全チームの試合の日程と結果の取得。受け取ること（受け取ったままのデータを返す）と、形式を確かめることを分ける | API-Football（だめなら Wikipedia や CSV に差し替える） |
+| `IRawDataStore` | 取得データの原本の保存と SHA-256 の記録（上書きしない。取り込みの成否や形式にかかわらず、すぐに保存する） | Blob Storage と SQL |
+| `IFetchLog` | 取得を試した記録（最後に取れた日時を出して、取得元が止まっているときに「データが古い」と知らせる。すぐに保存する） | EF Core |
+| `ITagSuggester` | 試合後のメモから、戦術タグの候補になる語句を出す（マスタにあるタグだけを採るのはユースケース。スタッツは、3-2 でスタッツを入力できるようになってから足す） | Azure AI Language |
+| `IEventPublisher` | 「試合が終わった」などのメッセージを送る（その処理の書き込みを保存したあとに送る） | Storage のキュー |
 
+- どのメソッドも非同期にして、最後の引数で `CancellationToken` を受け取る。ポートは interface にする（ArchitectureTests の `PortConventionTests` で確かめる）。
+- リポジトリは集約ごとに分けて、メソッドはユースケースで使うものだけにする。追加・削除・置き換えと、取り出したエンティティの変更は、`IUnitOfWork.SaveChangesAsync` を呼ぶまで保存されない（原本と取得の記録だけは、取り込みの成否にかかわらず残すため、すぐに保存する）。
+- リポジトリで足したエンティティは、足したときに ID が決まる（保存の前でも、ほかのエンティティから参照できる）。リポジトリの検索は、同じユースケースで足して、まだ保存していないものも返す。
+- 外部のサービスにつながらないなどの想定した失敗は、例外ではなく `Result` で返す（エラーは `PortErrors`）。エラー（`DomainError`）は、名前が Errors で終わるクラスのフィールドでだけ作り、Code の形は層をまたいでそろえて、重ねない（ArchitectureTests の `ErrorCodeTests`）。
+- 外部から受け取るデータは、Application の record（取得元の ID と値のまま）で受け取る。Domain の型に直すのはユースケースで、そのときに値オブジェクトの作成で確かめる。
 - 時刻は `TimeProvider`（.NET 標準）を使う。テストでは `FakeTimeProvider` に差し替える。
-- 取得元を差し替えるときは、Infrastructure に新しい実装を足して、DI の登録を変えるだけで済むようにする。
+- 取得元を差し替えるときは、Infrastructure に新しい実装を足して、DI の登録を変える。取り込み済みのチームと試合には、新しい取得元での ID を足して結びつける（チームは名前、試合はシーズン・キックオフ・両チームで見つける）。そうしないと、同じチームと試合が二重にできる。
 
 ## 試合後の処理の流れ（イベント駆動）
 
@@ -114,7 +128,8 @@ verdy-forecast/
 }
 ```
 
-- 同じメッセージを二重に処理しないように、処理済みの `messageId` を SQL に記録して、記録済みなら何もしない。
+- 同じメッセージを二重に処理しないように、処理済みの `messageId` を、その処理の書き込みと同じトランザクションで SQL に記録する。記録済みのメッセージが届いたら、処理はせずに、次の処理のメッセージだけを送り直す（保存してから送るまでの間に失敗したときのため）。
+- 次の処理のメッセージの `messageId` は、受け取ったメッセージの `messageId` と次の処理の種類から決まる値にする。何度送り直しても同じ ID になるので、受け取った側で二重に処理されない。
 - 何回か失敗したメッセージはポイズンキューに移る。ポイズンキューにメッセージが入ったら、アラートを出す。
 - 処理の途中で失敗しても中途半端な状態が残らないように、SQLへの書き込みはトランザクションでまとめる。
 
