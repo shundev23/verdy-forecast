@@ -147,7 +147,7 @@ public class MyPredictionTests
         var match = VerdyHomeMatch();
 
         Should.Throw<ArgumentOutOfRangeException>(() =>
-            MyPrediction.Create(match, _verdy, (TeamOutcome)99, Make.TeamScoreOf(1, 0), null, ClockAt(match, -1)));
+            MyPrediction.Create(match, _verdy, (TeamOutcome)99, Make.TeamScoreOf(1, 0), null, ClockAt(match, -1))).ParamName.ShouldBe("choice");
     }
 
     // ---- 評価に使う確率（作業指示書 D8） ----
@@ -241,6 +241,31 @@ public class MyPredictionTests
     }
 
     [Fact]
+    public void Change_AfterKickoffWithInvalidContent_FailsWithLocked()
+    {
+        // ロックの判定が先。内容の誤りより、ロック中であることを伝える
+        var match = VerdyHomeMatch();
+        var clock = ClockAt(match, secondsFromKickoff: -60);
+        var prediction = CreateWin(match, clock).ShouldSucceed();
+        clock.Advance(TimeSpan.FromSeconds(60));
+
+        prediction.Change(match, TeamOutcome.Win, Make.TeamScoreOf(1, 1), null, clock).ShouldFailWith(PredictionErrors.Locked);
+
+        ShouldBeUnchangedWin(prediction, updatedAt: match.Kickoff.Utc.AddSeconds(-60));
+    }
+
+    [Fact]
+    public void Change_UndefinedChoice_Throws()
+    {
+        var match = VerdyHomeMatch();
+        var clock = ClockAt(match, secondsFromKickoff: -60);
+        var prediction = CreateWin(match, clock).ShouldSucceed();
+
+        Should.Throw<ArgumentOutOfRangeException>(() =>
+            prediction.Change(match, (TeamOutcome)99, Make.TeamScoreOf(1, 0), null, clock)).ParamName.ShouldBe("choice");
+    }
+
+    [Fact]
     public void Change_RemovingPercentages_ConvertsByRuleV1()
     {
         var match = VerdyHomeMatch();
@@ -262,7 +287,7 @@ public class MyPredictionTests
         var prediction = CreateWin(match, clock).ShouldSucceed();
         var otherMatch = Make.ScheduledMatch(_verdy, _opponent).WithId(MatchIdValue + 1);
 
-        Should.Throw<ArgumentException>(() => prediction.Change(otherMatch, TeamOutcome.Win, Make.TeamScoreOf(2, 1), null, clock));
+        Should.Throw<ArgumentException>(() => prediction.Change(otherMatch, TeamOutcome.Win, Make.TeamScoreOf(2, 1), null, clock)).ParamName.ShouldBe("match");
     }
 
     // ---- 消す ----
@@ -299,7 +324,7 @@ public class MyPredictionTests
         var prediction = CreateWin(match, clock).ShouldSucceed();
         var otherMatch = Make.ScheduledMatch(_verdy, _opponent).WithId(MatchIdValue + 1);
 
-        Should.Throw<ArgumentException>(() => prediction.CheckCanDelete(otherMatch, clock));
+        Should.Throw<ArgumentException>(() => prediction.CheckCanDelete(otherMatch, clock)).ParamName.ShouldBe("match");
     }
 
     // ---- テスト用の補助 ----

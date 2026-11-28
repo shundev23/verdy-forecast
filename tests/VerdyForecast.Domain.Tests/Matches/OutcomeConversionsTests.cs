@@ -26,16 +26,16 @@ public class OutcomeConversionsTests
         teamOutcome.ToMatchOutcome(side).ShouldBe(matchOutcome);
 
     [Fact]
-    public void ToTeamOutcome_UndefinedValue_Throws()
+    public void ToTeamOutcome_UndefinedValue_ThrowsWithParameterName()
     {
-        Should.Throw<ArgumentOutOfRangeException>(() => ((MatchOutcome)99).ToTeamOutcome(Side.Home));
-        Should.Throw<ArgumentOutOfRangeException>(() => MatchOutcome.Draw.ToTeamOutcome((Side)99));
+        Should.Throw<ArgumentOutOfRangeException>(() => ((MatchOutcome)99).ToTeamOutcome(Side.Home)).ParamName.ShouldBe("outcome");
+        Should.Throw<ArgumentOutOfRangeException>(() => MatchOutcome.Draw.ToTeamOutcome((Side)99)).ParamName.ShouldBe("side");
     }
 
     [Fact]
-    public void ToMatchOutcome_UndefinedValue_Throws()
+    public void ToMatchOutcome_UndefinedValue_ThrowsWithParameterName()
     {
-        Should.Throw<ArgumentOutOfRangeException>(() => ((TeamOutcome)99).ToMatchOutcome(Side.Home));
-        Should.Throw<ArgumentOutOfRangeException>(() => TeamOutcome.Draw.ToMatchOutcome((Side)99));
+        Should.Throw<ArgumentOutOfRangeException>(() => ((TeamOutcome)99).ToMatchOutcome(Side.Home)).ParamName.ShouldBe("outcome");
+        Should.Throw<ArgumentOutOfRangeException>(() => TeamOutcome.Draw.ToMatchOutcome((Side)99)).ParamName.ShouldBe("side");
     }
 }

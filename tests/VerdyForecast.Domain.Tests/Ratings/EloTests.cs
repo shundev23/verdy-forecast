@@ -44,6 +44,13 @@ public class EloTests
     public void HomeRatingChange_EqualTeamsDraw_HomeLosesALittle() =>
         Elo.HomeRatingChange(1500, 1500, Make.ScoreOf(1, 1), EloSettings.Default).ShouldBe(-1.4293, Tolerance);
 
+    // 0-0 も得点差は0なので、ほかの引き分けと同じだけ動く
+    [Theory]
+    [InlineData(0)]
+    [InlineData(3)]
+    public void HomeRatingChange_EqualTeamsOtherDraws_SameAsOneOne(int goals) =>
+        Elo.HomeRatingChange(1500, 1500, Make.ScoreOf(goals, goals), EloSettings.Default).ShouldBe(-1.4293, Tolerance);
+
     [Fact]
     public void HomeRatingChange_AwayWinsByTwo_UsesMultiplier() =>
         Elo.HomeRatingChange(1500, 1500, Make.ScoreOf(0, 2), EloSettings.Default).ShouldBe(-17.1439, Tolerance);

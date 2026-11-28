@@ -15,5 +15,5 @@ public class PercentageConversionTests
 
     [Fact]
     public void FromChoiceV1_UndefinedChoice_Throws() =>
-        Should.Throw<ArgumentOutOfRangeException>(() => PercentageConversion.FromChoiceV1((TeamOutcome)99));
+        Should.Throw<ArgumentOutOfRangeException>(() => PercentageConversion.FromChoiceV1((TeamOutcome)99)).ParamName.ShouldBe("choice");
 }

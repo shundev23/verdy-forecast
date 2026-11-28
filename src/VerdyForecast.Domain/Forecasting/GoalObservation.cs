@@ -33,7 +33,10 @@ public sealed record GoalObservation
     {
         ArgumentNullException.ThrowIfNull(kickoff);
         ArgumentNullException.ThrowIfNull(score);
-        return double.IsFinite(homeRatingBefore) && double.IsFinite(awayRatingBefore)
+
+        // 差が有限なら、どちらの値も有限（NaN や無限大があると、差も有限にならない）。
+        // それぞれが有限でも、差があふれて無限大になる値（1e308 と −1e308 など）も弾く。係数の推定が NaN になるため
+        return double.IsFinite(homeRatingBefore - awayRatingBefore)
             ? Result.Success(new GoalObservation(kickoff, homeRatingBefore, awayRatingBefore, score))
             : Result.Failure<GoalObservation>(ForecastErrors.InvalidRating);
     }

@@ -147,7 +147,7 @@ public class MatchReviewTests
 
     [Fact]
     public void AddTag_UndefinedSource_Throws() =>
-        Should.Throw<ArgumentOutOfRangeException>(() => MatchReview.Start(_matchId).AddTag(_tag1, (TagSource)99));
+        Should.Throw<ArgumentOutOfRangeException>(() => MatchReview.Start(_matchId).AddTag(_tag1, (TagSource)99)).ParamName.ShouldBe("source");
 
     [Fact]
     public void UpdateMemo_Text_StoresAsIs()
@@ -261,7 +261,7 @@ public class MatchReviewTests
         var review = ReviewWithAppearances(_player1);
         var otherMatch = FinishedMatch(_verdy, _opponent, 1, 0).WithId(_matchId.Value + 1);
 
-        Should.Throw<ArgumentException>(() => review.RecalculateReferenceScores(otherMatch, _verdy, _roster));
+        Should.Throw<ArgumentException>(() => review.RecalculateReferenceScores(otherMatch, _verdy, _roster)).ParamName.ShouldBe("match");
     }
 
     // ---- MVP の自動の決定（作業指示書 D7） ----
@@ -327,6 +327,23 @@ public class MatchReviewTests
         review.UpdateAutomaticMvp(roster).ShouldSucceed();
 
         review.Mvp!.PlayerId.ShouldBe(_player2);
+    }
+
+    [Fact]
+    public void UpdateAutomaticMvp_ShirtNumberTied_SmallerPlayerIdWins()
+    {
+        // 背番号まで同じなのは名簿の誤りだが、結果が毎回同じになるよう、ID の小さい選手にする。
+        // 入れた順番で決まっていないことを確かめるため、ID の大きい選手から入れる
+        var review = MatchReview.Start(_matchId);
+        review.RecordAppearance(Make.AppearanceOf(_player2, minutes: 90));
+        review.RecordAppearance(Make.AppearanceOf(_player1, minutes: 90));
+        review.RateFinal(_player2, Make.RatingOf(7.0m)).ShouldSucceed();
+        review.RateFinal(_player1, Make.RatingOf(7.0m)).ShouldSucceed();
+        Player[] roster = [Make.PlayerOf(1, Position.Defender, shirtNumber: 10), Make.PlayerOf(2, Position.Forward, shirtNumber: 10)];
+
+        review.UpdateAutomaticMvp(roster).ShouldSucceed();
+
+        review.Mvp!.PlayerId.ShouldBe(_player1);
     }
 
     [Fact]

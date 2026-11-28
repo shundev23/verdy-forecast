@@ -51,6 +51,23 @@ public class EvaluatorTests
     }
 
     [Fact]
+    public void EvaluateMyPrediction_ZeroZeroDrawPredictedAndPlayed_IsHitAndExactScore()
+    {
+        var match = VerdyHomeMatch();
+        var prediction = Predict(match, TeamOutcome.Draw, Make.TeamScoreOf(0, 0));
+        match.RecordResult(Make.ScoreOf(0, 0)).ShouldSucceed();
+
+        var evaluation = Evaluator.EvaluateMyPrediction(prediction, match, _verdy).ShouldSucceed();
+
+        // 20 / 60 / 20 で、結果が引き分け: RPS = ½ ×｛(0.2 − 0)² + (0.8 − 1)²｝ = 0.04
+        evaluation.Outcome.Rps.ShouldBe(0.04, Tolerance);
+        evaluation.Outcome.Brier.ShouldBe(0.24, Tolerance);
+        evaluation.Outcome.LogLoss.ShouldBe(-Math.Log(0.6), Tolerance);
+        evaluation.Outcome.Hit.ShouldBeTrue();
+        evaluation.Score.ShouldBe(new PredictedScoreResult(ExactScore: true, GoalDifference: true));
+    }
+
+    [Fact]
     public void EvaluateMyPrediction_TiedPercentages_HitUsesChoice()
     {
         var match = VerdyHomeMatch();
@@ -103,7 +120,7 @@ public class EvaluatorTests
         var otherMatch = Make.ScheduledMatch(_verdy, _opponent).WithId(MatchIdValue + 1);
         otherMatch.RecordResult(Make.ScoreOf(2, 1)).ShouldSucceed();
 
-        Should.Throw<ArgumentException>(() => Evaluator.EvaluateMyPrediction(prediction, otherMatch, _verdy));
+        Should.Throw<ArgumentException>(() => Evaluator.EvaluateMyPrediction(prediction, otherMatch, _verdy)).ParamName.ShouldBe("match");
     }
 
     // ---- モデルとベースライン ----

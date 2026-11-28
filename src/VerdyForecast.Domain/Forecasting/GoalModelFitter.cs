@@ -19,7 +19,12 @@ public static class GoalModelFitter
     /// <summary>
     /// 係数を推定する。データの締め切り（ふつうはシーズンの開始日時）以降の試合が混ざっていたら失敗にする（データリーケージの防止）。
     /// </summary>
-    public static Result<GoalModelCoefficients> Fit(IReadOnlyCollection<GoalObservation> observations, KickoffTime dataCutoff)
+    public static Result<GoalModelCoefficients> Fit(IReadOnlyCollection<GoalObservation> observations, KickoffTime dataCutoff) =>
+        Fit(observations, dataCutoff, MaxIterations);
+
+    // 反復の上限を変えられる版。上限は計算が止まらなくなるのを防ぐための備えで、正しいデータでは上限まで届かない。
+    // 上限に届いたときに NotConverged を返すことを、テストで確かめるために分けている
+    internal static Result<GoalModelCoefficients> Fit(IReadOnlyCollection<GoalObservation> observations, KickoffTime dataCutoff, int maxIterations)
     {
         ArgumentNullException.ThrowIfNull(observations);
         ArgumentNullException.ThrowIfNull(dataCutoff);
@@ -38,7 +43,7 @@ public static class GoalModelFitter
         double[] theta = [Math.Log(data.Average(d => d.HomeGoals)), Math.Log(data.Average(d => d.AwayGoals)), 0.0];
         var logLikelihood = LogLikelihood(data, theta);
 
-        for (var iteration = 0; iteration < MaxIterations; iteration++)
+        for (var iteration = 0; iteration < maxIterations; iteration++)
         {
             var (gradient, hessian) = Derivatives(data, theta);
 

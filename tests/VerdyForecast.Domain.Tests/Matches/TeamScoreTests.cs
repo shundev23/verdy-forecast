@@ -46,5 +46,5 @@ public class TeamScoreTests
 
     [Fact]
     public void ToScore_UndefinedSide_Throws() =>
-        Should.Throw<ArgumentOutOfRangeException>(() => Make.TeamScoreOf(2, 1).ToScore((Side)99));
+        Should.Throw<ArgumentOutOfRangeException>(() => Make.TeamScoreOf(2, 1).ToScore((Side)99)).ParamName.ShouldBe("side");
 }

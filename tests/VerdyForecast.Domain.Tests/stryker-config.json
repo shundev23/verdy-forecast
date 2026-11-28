@@ -1,0 +1,15 @@
+{
+  "stryker-config": {
+    "project": "VerdyForecast.Domain.csproj",
+    "test-runner": "mtp",
+    "concurrency": 1,
+    "coverage-analysis": "perTest",
+    "mutation-level": "Standard",
+    "reporters": ["progress", "html", "json"],
+    "thresholds": {
+      "high": 90,
+      "low": 80,
+      "break": 80
+    }
+  }
+}

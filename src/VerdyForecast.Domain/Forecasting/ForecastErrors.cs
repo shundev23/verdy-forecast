@@ -19,7 +19,7 @@ public static class ForecastErrors
 
     public static readonly DomainError NoGoals = new("forecast.noGoals", "ホームかアウェイの得点がすべて0なので、係数を推定できません。");
 
-    public static readonly DomainError NotEstimable = new("forecast.notEstimable", "Elo の差がすべて同じなので、係数を推定できません。");
+    public static readonly DomainError NotEstimable = new("forecast.notEstimable", "データから係数を1つに決められないので、推定できません（Elo の差がすべて同じときなど）。");
 
     public static readonly DomainError NotConverged = new("forecast.notConverged", "係数の推定が収束しませんでした。");
 

@@ -88,8 +88,25 @@ public class RatingTableTests
     }
 
     [Fact]
+    public void StartSeason_SumDependsOnOrder_AddsInAscendingTeamIdOrder()
+    {
+        // ID の小さい順（1, 2, 3）に足すと (1e16 − 1e16) + 1 = 1 で、平均は 1/3。
+        // 大きい順（3, 2, 1）に足すと 1 − 1e16 が −1e16 に丸まって合計 0、平均 0 になる
+        var table = Restore(new() { [_team1] = 1e16, [_team2] = -1e16, [_team3] = 1 });
+
+        table.StartSeason(Make.SeasonOf("2026"), [_team1, _team2, _team3]).ShouldSucceed();
+
+        // 1/3 + 0.8 ×（1 − 1/3）= 2.6 ÷ 3。大きい順なら 0 + 0.8 × 1 = 0.8
+        table.Ratings[_team3].ShouldBe(2.6 / 3, Tolerance);
+    }
+
+    [Fact]
     public void StartSeason_OneTeam_Fails() =>
         RatingTable.Create(EloSettings.Default).StartSeason(Make.SeasonOf("2023"), [_team1]).ShouldFailWith(RatingErrors.TooFewTeams);
+
+    [Fact]
+    public void StartSeason_NoTeams_Fails() =>
+        RatingTable.Create(EloSettings.Default).StartSeason(Make.SeasonOf("2023"), []).ShouldFailWith(RatingErrors.TooFewTeams);
 
     [Fact]
     public void StartSeason_DuplicateTeams_Fails() =>
@@ -107,6 +124,11 @@ public class RatingTableTests
     [Fact]
     public void Restore_OneTeam_Fails() =>
         RatingTable.Restore(EloSettings.Default, Make.SeasonOf("2025"), new Dictionary<TeamId, double> { [_team1] = 1500 }, null)
+            .ShouldFailWith(RatingErrors.TooFewTeams);
+
+    [Fact]
+    public void Restore_NoTeams_Fails() =>
+        RatingTable.Restore(EloSettings.Default, Make.SeasonOf("2025"), new Dictionary<TeamId, double>(), null)
             .ShouldFailWith(RatingErrors.TooFewTeams);
 
     // ---- 試合を反映する ----

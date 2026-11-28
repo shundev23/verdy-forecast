@@ -57,7 +57,7 @@ public class OutcomePercentagesTests
 
     [Fact]
     public void Of_UndefinedOutcome_Throws() =>
-        Should.Throw<ArgumentOutOfRangeException>(() => Make.PercentagesOf(60, 25, 15).Of((TeamOutcome)99));
+        Should.Throw<ArgumentOutOfRangeException>(() => Make.PercentagesOf(60, 25, 15).Of((TeamOutcome)99)).ParamName.ShouldBe("outcome");
 
     [Fact]
     public void ToProbabilities_DividesByHundred()

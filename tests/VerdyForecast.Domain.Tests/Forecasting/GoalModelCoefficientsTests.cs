@@ -58,6 +58,11 @@ public class GoalModelCoefficientsTests
         Coefficients().ExpectedGoalsFor(homeRating, awayRating).ShouldFailWith(ForecastErrors.InvalidRating);
 
     [Fact]
+    public void ExpectedGoalsFor_RatingDifferenceOverflows_FailsWithInvalidRating() =>
+        // それぞれは有限でも、差（1e308 − (−1e308)）は無限大になる。期待得点のエラーではなく、レーティングのエラーにする
+        Coefficients().ExpectedGoalsFor(1e308, -1e308).ShouldFailWith(ForecastErrors.InvalidRating);
+
+    [Fact]
     public void ExpectedGoalsFor_TooLargeResult_FailsWithInvalidExpectedGoals() =>
         GoalModelCoefficients.Create(3.0, 0.1, 0.15).ShouldSucceed()
             .ExpectedGoalsFor(1500, 1500).ShouldFailWith(ForecastErrors.InvalidExpectedGoals);
