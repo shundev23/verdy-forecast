@@ -6,7 +6,7 @@
 |---|---|---|---|
 | ドメインの単体テスト | `tests/VerdyForecast.Domain.Tests` | xUnit v3、Shouldly | ルールと計算（予想のロック、MVP、Elo、ポアソン、評価指標、キックオフ時点のデータだけを使う仕組み） |
 | ユースケースの単体テスト | `tests/VerdyForecast.Application.Tests` | xUnit v3、Shouldly、NSubstitute | ユースケースの流れ、入力の検証、ポートの呼び出し |
-| 依存ルールのテスト | `tests/VerdyForecast.ArchitectureTests` | ArchUnitNET | 層の依存の向き（例: Domain が ほかの層を参照していない） |
+| 依存ルールのテスト | `tests/VerdyForecast.ArchitectureTests` | ArchUnitNET | 層の依存の向き（例: Domain が ほかの層を参照していない）。あわせて、ポートのきまり（interface で、非同期で、最後に CancellationToken）、エラーの Code（層をまたいで重ならない。名前が Errors で終わるクラスでだけ作る）、キューのメッセージの項目（ID、種類、日時だけ） |
 | インフラの結合テスト | `tests/VerdyForecast.Infrastructure.IntegrationTests` | Testcontainers（SQL Server、Azurite） | EF Core のマッピングとマイグレーション、Blob、キュー |
 | API の結合テスト | `tests/VerdyForecast.Api.IntegrationTests` | WebApplicationFactory | 認証（401）、CSRF 用ヘッダー、ロック後の拒否、セキュリティヘッダー、ProblemDetails、レート制限 |
 | Functions の結合テスト | `tests/VerdyForecast.Functions.IntegrationTests` | Testcontainers（Azurite） | 同じメッセージの二重処理がないこと、リトライ、ポイズンキュー |
@@ -76,7 +76,7 @@ npx playwright test
 - テストから Azure のサービスや外部の API に接続しない。外部 API の応答は、作り物の JSON で再現する。
 - ランダムな値を使う計算は、シードを固定する。
 - 1つのテストでは1つのことを確かめる。名前は「何を・どんな条件で・どうなるか」が分かるようにする（例: `Submit_AfterKickoff_IsRejected`）。
-- プログラムの誤り（null や定義されていない列挙値を渡すなど）で出す例外は、型と `ParamName`（どの引数か）を確かめる。メッセージの文言はテストで固定しない（開発者向けで、ログにしか出ないため。API の応答にも入れない）。ミューテーションテストで文言の書き換えが生き残っても、テストは足さずに記録に理由を書く。画面や API に出す文言は `DomainError` の Message で、こちらは `DomainErrorCatalogTests` で形を確かめている。
+- プログラムの誤り（null や定義されていない列挙値を渡すなど）で出す例外は、型と `ParamName`（どの引数か）を確かめる。メッセージの文言はテストで固定しない（開発者向けで、ログにしか出ないため。API の応答にも入れない）。ミューテーションテストで文言の書き換えが生き残っても、テストは足さずに記録に理由を書く。画面や API に出す文言は `DomainError` の Message で、こちらは形を確かめている（Domain は `DomainErrorCatalogTests`、すべての層は ArchitectureTests の `ErrorCodeTests`）。
 - Testcontainers を使うテストは、Docker Desktop が起動している必要がある。CI では Microsoft がホストする Linux のエージェントで動かす。
 
 ## データリーケージのテスト
