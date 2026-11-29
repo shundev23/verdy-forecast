@@ -5,8 +5,8 @@
 | 種類 | 置き場所 | ツール | 何を確かめるか |
 |---|---|---|---|
 | ドメインの単体テスト | `tests/VerdyForecast.Domain.Tests` | xUnit v3、Shouldly | ルールと計算（予想のロック、MVP、Elo、ポアソン、評価指標、キックオフ時点のデータだけを使う仕組み） |
-| ユースケースの単体テスト | `tests/VerdyForecast.Application.Tests` | xUnit v3、Shouldly、NSubstitute | ユースケースの流れ、入力の検証、ポートの呼び出し |
-| 依存ルールのテスト | `tests/VerdyForecast.ArchitectureTests` | ArchUnitNET | 層の依存の向き（例: Domain が ほかの層を参照していない）。あわせて、ポートのきまり（interface で、非同期で、最後に CancellationToken）、エラーの Code（層をまたいで重ならない。名前が Errors で終わるクラスでだけ作る）、キューのメッセージの項目（ID、種類、日時だけ） |
+| ユースケースの単体テスト | `tests/VerdyForecast.Application.Tests` | xUnit v3、Shouldly、手書きのフェイク（`Fakes/`。モックのライブラリは使わない） | ユースケースの流れ、入力の検証、ポートの呼び出し（変更のあとに1回だけ保存したこと、失敗したら何も保存しないこと、監査ログ） |
+| 依存ルールのテスト | `tests/VerdyForecast.ArchitectureTests` | ArchUnitNET | 層の依存の向き（例: Domain が ほかの層を参照していない）。あわせて、ポートのきまり（interface で、非同期で、最後に CancellationToken）、エラーの Code（層をまたいで重ならない。名前が Errors で終わるクラスでだけ作る）、キューのメッセージの項目（ID、種類、日時だけ）、監査ログの項目（日時、対象、試合の ID、変更の種類、変わった項目だけ。値やメモの本文を入れられない） |
 | インフラの結合テスト | `tests/VerdyForecast.Infrastructure.IntegrationTests` | Testcontainers（SQL Server、Azurite） | EF Core のマッピングとマイグレーション、Blob、キュー |
 | API の結合テスト | `tests/VerdyForecast.Api.IntegrationTests` | WebApplicationFactory | 認証（401）、CSRF 用ヘッダー、ロック後の拒否、セキュリティヘッダー、ProblemDetails、レート制限 |
 | Functions の結合テスト | `tests/VerdyForecast.Functions.IntegrationTests` | Testcontainers（Azurite） | 同じメッセージの二重処理がないこと、リトライ、ポイズンキュー |
@@ -36,7 +36,7 @@
 - xUnit v3 は 4.0 から、既定で MTP v2 を使う。
 - カバレッジは MTP 用の Coverlet（`coverlet.MTP`、MIT）で取る。従来の `coverlet.collector`（VSTest 用）は MTP では使えない。`Microsoft.Testing.Extensions.CodeCoverage` は Microsoft 独自のライセンスなので使わない（Phase 2 の完了確認で決定）。
 - ミューテーションテストの Stryker.NET は、リポジトリ専用のツール（リポジトリ直下の `dotnet-tools.json` でバージョンを固定）。設定は `tests/VerdyForecast.Domain.Tests/stryker-config.json`（対象は Domain、MTP のランナー、並列数1、80% を下回ると失敗）。時間がかかり、CI の無料枠の分数を使うので、CI では動かさない。
-- MTP 用のランナーはプレビュー版で、同じコードとテストでも、実行するたびに判定が変わることがある（Phase 2 の完了確認では、並列数8で 93.50%〜95.74% にぶれた。くわしくは `docs/evaluation-records/2026-11-28-phase2.md`）。並列数1のほうが安定したので、設定で1にしている。生き残った書き換えは、Stryker の判定だけで決めずに、その書き換えを手でソースに入れて `dotnet test` を動かし、本当にテストで見つけられないかを確かめてから扱いを決める（終わったら元に戻して、`git status` で src に変更が残っていないことを確かめる）。静的な値（`static readonly` のフィールドなど）の書き換えは、並列数1でも「どのテストで検出したか」の記録が合わないことがあるので、「検出」の判定も1件ずつの証拠にはしない（必ず見つけるテストがあるかを確かめるか、手で確かめる）。
+- MTP 用のランナーはプレビュー版で、同じコードとテストでも、実行するたびに判定が変わることがある（Phase 2 の完了確認では、並列数8で 93.50%〜95.74% にぶれた。くわしくは `docs/evaluation-records/2026-11-28-phase2.md`）。並列数1のほうが安定したので、設定で1にしている。生き残った書き換えは、Stryker の判定だけで決めずに、その書き換えを手でソースに入れて `dotnet test` を動かし、本当にテストで見つけられないかを確かめてから扱いを決める（終わったら元に戻して、`git status` で src に変更が残っていないことを確かめる。写しのファイルで上書きして戻すと、更新日時が古いままになり、次のビルドで書き換えたときの DLL がそのまま使われることがあるので、戻したあとはファイルの更新日時を新しくするか、`dotnet build --no-incremental` でビルドし直してからテストを動かす。3-2a で確認）。静的な値（`static readonly` のフィールドなど）の書き換えは、並列数1でも「どのテストで検出したか」の記録が合わないことがあるので、「検出」の判定も1件ずつの証拠にはしない（必ず見つけるテストがあるかを確かめるか、手で確かめる）。
 
 ## よく使うコマンド
 
@@ -78,6 +78,8 @@ npx playwright test
 - 1つのテストでは1つのことを確かめる。名前は「何を・どんな条件で・どうなるか」が分かるようにする（例: `Submit_AfterKickoff_IsRejected`）。
 - プログラムの誤り（null や定義されていない列挙値を渡すなど）で出す例外は、型と `ParamName`（どの引数か）を確かめる。メッセージの文言はテストで固定しない（開発者向けで、ログにしか出ないため。API の応答にも入れない）。ミューテーションテストで文言の書き換えが生き残っても、テストは足さずに記録に理由を書く。画面や API に出す文言は `DomainError` の Message で、こちらは形を確かめている（Domain は `DomainErrorCatalogTests`、すべての層は ArchitectureTests の `ErrorCodeTests`）。
 - Testcontainers を使うテストは、Docker Desktop が起動している必要がある。CI では Microsoft がホストする Linux のエージェントで動かす。
+- ユースケースのテストでは、ポートのフェイクを `tests/VerdyForecast.Application.Tests/Fakes/` に手書きする（3-2 で決定）。フェイクは 3-1 のポートの約束（足したときに ID が決まる、同じユースケースで足した保存前のものも検索で返す）を守り、保存の回数と、保存していない変更の数を数える（`FakeDatabase`）。テストでは、成功したら変更のあとに1回だけ保存したこと、失敗したら何も保存せず監査ログも残さないことを確かめる。準備は `TestSupport/Harness.cs` にまとめる。
+- xUnit v3 では、取り消し（CancellationToken）を受け取るメソッドに `TestContext.Current.CancellationToken` を渡す（アナライザーの xUnit1051）。
 
 ## データリーケージのテスト
 

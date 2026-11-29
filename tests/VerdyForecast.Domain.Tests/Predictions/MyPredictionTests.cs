@@ -280,6 +280,62 @@ public class MyPredictionTests
     }
 
     [Fact]
+    public void Change_SameContent_KeepsUpdatedAt()
+    {
+        var match = VerdyHomeMatch();
+        var clock = ClockAt(match, secondsFromKickoff: -60);
+        var prediction = CreateWin(match, clock).ShouldSucceed();
+        clock.Advance(TimeSpan.FromSeconds(30));
+
+        prediction.Change(match, TeamOutcome.Win, Make.TeamScoreOf(2, 1), null, clock).ShouldSucceed();
+
+        ShouldBeUnchangedWin(prediction, updatedAt: match.Kickoff.Utc.AddSeconds(-60));
+    }
+
+    [Fact]
+    public void Change_SamePercentagesAsNewValues_KeepsUpdatedAt()
+    {
+        // ％は record なので、別に作った同じ値は同じ内容とみなす
+        var match = VerdyHomeMatch();
+        var clock = ClockAt(match, secondsFromKickoff: -60);
+        var prediction = MyPrediction.Create(match, _verdy, TeamOutcome.Win, Make.TeamScoreOf(2, 1), Make.PercentagesOf(70, 20, 10), clock).ShouldSucceed();
+        clock.Advance(TimeSpan.FromSeconds(30));
+
+        prediction.Change(match, TeamOutcome.Win, Make.TeamScoreOf(2, 1), Make.PercentagesOf(70, 20, 10), clock).ShouldSucceed();
+
+        prediction.UpdatedAt.ShouldBe(match.Kickoff.Utc.AddSeconds(-60));
+    }
+
+    [Fact]
+    public void Change_OnlyScoreDiffers_Updates()
+    {
+        var match = VerdyHomeMatch();
+        var clock = ClockAt(match, secondsFromKickoff: -60);
+        var prediction = CreateWin(match, clock).ShouldSucceed();
+        clock.Advance(TimeSpan.FromSeconds(30));
+
+        prediction.Change(match, TeamOutcome.Win, Make.TeamScoreOf(3, 1), null, clock).ShouldSucceed();
+
+        prediction.PredictedScore.ShouldBe(Make.TeamScoreOf(3, 1));
+        prediction.UpdatedAt.ShouldBe(match.Kickoff.Utc.AddSeconds(-30));
+    }
+
+    [Fact]
+    public void Change_OnlyPercentagesDiffer_Updates()
+    {
+        var match = VerdyHomeMatch();
+        var clock = ClockAt(match, secondsFromKickoff: -60);
+        var prediction = CreateWin(match, clock).ShouldSucceed();
+        clock.Advance(TimeSpan.FromSeconds(30));
+
+        prediction.Change(match, TeamOutcome.Win, Make.TeamScoreOf(2, 1), Make.PercentagesOf(50, 30, 20), clock).ShouldSucceed();
+
+        prediction.Percentages.ShouldBe(Make.PercentagesOf(50, 30, 20));
+        prediction.EvaluationSource.ShouldBe(EvaluationPercentagesSource.Entered);
+        prediction.UpdatedAt.ShouldBe(match.Kickoff.Utc.AddSeconds(-30));
+    }
+
+    [Fact]
     public void Change_DifferentMatch_Throws()
     {
         var match = VerdyHomeMatch();
@@ -325,6 +381,141 @@ public class MyPredictionTests
         var otherMatch = Make.ScheduledMatch(_verdy, _opponent).WithId(MatchIdValue + 1);
 
         Should.Throw<ArgumentException>(() => prediction.CheckCanDelete(otherMatch, clock)).ParamName.ShouldBe("match");
+    }
+
+    [Fact]
+    public void CheckCanDelete_AfterModelRevealed_FailsWithModelRevealed()
+    {
+        var match = VerdyHomeMatch();
+        var clock = ClockAt(match, secondsFromKickoff: -60);
+        var prediction = CreateWin(match, clock).ShouldSucceed();
+        prediction.RecordModelRevealed(clock);
+
+        prediction.CheckCanDelete(match, clock).ShouldFailWith(PredictionErrors.ModelRevealed);
+    }
+
+    [Fact]
+    public void CheckCanDelete_AfterKickoffAndModelRevealed_FailsWithLocked()
+    {
+        // ロックの判定が先
+        var match = VerdyHomeMatch();
+        var clock = ClockAt(match, secondsFromKickoff: -60);
+        var prediction = CreateWin(match, clock).ShouldSucceed();
+        prediction.RecordModelRevealed(clock);
+        clock.SetUtcNow(match.Kickoff.Utc);
+
+        prediction.CheckCanDelete(match, clock).ShouldFailWith(PredictionErrors.Locked);
+    }
+
+    // ---- モデルの予想を見せた日時（脅威モデルの T11） ----
+
+    [Fact]
+    public void Create_ModelNotRevealedYet()
+    {
+        var match = VerdyHomeMatch();
+        var prediction = CreateWin(match, ClockAt(match, secondsFromKickoff: -60)).ShouldSucceed();
+
+        prediction.ModelRevealedAt.ShouldBeNull();
+        prediction.ChangedAfterModelRevealed.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void RecordModelRevealed_FirstTime_RecordsNow()
+    {
+        var match = VerdyHomeMatch();
+        var clock = ClockAt(match, secondsFromKickoff: -60);
+        var prediction = CreateWin(match, clock).ShouldSucceed();
+        clock.Advance(TimeSpan.FromSeconds(10));
+
+        prediction.RecordModelRevealed(clock);
+
+        prediction.ModelRevealedAt.ShouldBe(match.Kickoff.Utc.AddSeconds(-50));
+    }
+
+    [Fact]
+    public void RecordModelRevealed_SecondTime_KeepsFirstTime()
+    {
+        var match = VerdyHomeMatch();
+        var clock = ClockAt(match, secondsFromKickoff: -60);
+        var prediction = CreateWin(match, clock).ShouldSucceed();
+        prediction.RecordModelRevealed(clock);
+        clock.Advance(TimeSpan.FromSeconds(10));
+
+        prediction.RecordModelRevealed(clock);
+
+        prediction.ModelRevealedAt.ShouldBe(match.Kickoff.Utc.AddSeconds(-60));
+    }
+
+    [Fact]
+    public void RecordModelRevealed_FirstTimeAfterKickoff_IsRecordedButNotCountedAsChangedAfter()
+    {
+        var match = VerdyHomeMatch();
+        var clock = ClockAt(match, secondsFromKickoff: -60);
+        var prediction = CreateWin(match, clock).ShouldSucceed();
+        clock.SetUtcNow(match.Kickoff.Utc.AddSeconds(1));
+
+        prediction.RecordModelRevealed(clock);
+
+        prediction.ModelRevealedAt.ShouldBe(match.Kickoff.Utc.AddSeconds(1));
+        prediction.ChangedAfterModelRevealed.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void ChangedAfterModelRevealed_ChangedOneTickAfterReveal_IsTrue()
+    {
+        var match = VerdyHomeMatch();
+        var clock = ClockAt(match, secondsFromKickoff: -60);
+        var prediction = CreateWin(match, clock).ShouldSucceed();
+        prediction.RecordModelRevealed(clock);
+        clock.Advance(TimeSpan.FromTicks(1));
+
+        prediction.Change(match, TeamOutcome.Draw, Make.TeamScoreOf(1, 1), null, clock).ShouldSucceed();
+
+        prediction.ChangedAfterModelRevealed.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void ChangedAfterModelRevealed_ChangedAtSameTimeAsReveal_IsFalse()
+    {
+        // 同じ時刻の変更は、見せる前の変更とみなす
+        var match = VerdyHomeMatch();
+        var clock = ClockAt(match, secondsFromKickoff: -60);
+        var prediction = CreateWin(match, clock).ShouldSucceed();
+        clock.Advance(TimeSpan.FromSeconds(10));
+        prediction.Change(match, TeamOutcome.Draw, Make.TeamScoreOf(1, 1), null, clock).ShouldSucceed();
+
+        prediction.RecordModelRevealed(clock);
+
+        prediction.ChangedAfterModelRevealed.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void ChangedAfterModelRevealed_ChangedOnlyBeforeReveal_IsFalse()
+    {
+        var match = VerdyHomeMatch();
+        var clock = ClockAt(match, secondsFromKickoff: -60);
+        var prediction = CreateWin(match, clock).ShouldSucceed();
+        clock.Advance(TimeSpan.FromSeconds(10));
+        prediction.Change(match, TeamOutcome.Draw, Make.TeamScoreOf(1, 1), null, clock).ShouldSucceed();
+        clock.Advance(TimeSpan.FromSeconds(10));
+
+        prediction.RecordModelRevealed(clock);
+
+        prediction.ChangedAfterModelRevealed.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void ChangedAfterModelRevealed_SameContentAfterReveal_IsFalse()
+    {
+        var match = VerdyHomeMatch();
+        var clock = ClockAt(match, secondsFromKickoff: -60);
+        var prediction = CreateWin(match, clock).ShouldSucceed();
+        prediction.RecordModelRevealed(clock);
+        clock.Advance(TimeSpan.FromSeconds(10));
+
+        prediction.Change(match, TeamOutcome.Win, Make.TeamScoreOf(2, 1), null, clock).ShouldSucceed();
+
+        prediction.ChangedAfterModelRevealed.ShouldBeFalse();
     }
 
     // ---- テスト用の補助 ----

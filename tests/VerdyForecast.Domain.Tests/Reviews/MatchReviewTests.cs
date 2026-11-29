@@ -32,6 +32,7 @@ public class MatchReviewTests
         review.Tags.ShouldBeEmpty();
         review.Mvp.ShouldBeNull();
         review.Memo.ShouldBe(string.Empty);
+        review.Stats.ShouldBeNull();
     }
 
     [Fact]
@@ -168,6 +169,81 @@ public class MatchReviewTests
         review.UpdateMemo(null);
 
         review.Memo.ShouldBe(string.Empty);
+    }
+
+    [Fact]
+    public void UpdateStats_SetsAndClearsStats()
+    {
+        var review = MatchReview.Start(_matchId);
+        var stats = MatchStats.Create(
+            TeamMatchStats.Create(55, 12, 5, 6, 115.2m, 150).ShouldSucceed(),
+            TeamMatchStats.Empty).ShouldSucceed();
+
+        review.UpdateStats(stats);
+        review.Stats.ShouldBe(stats);
+
+        review.UpdateStats(null);
+        review.Stats.ShouldBeNull();
+    }
+
+    [Fact]
+    public void UpdateStats_AllEmpty_StoresNull()
+    {
+        // 「入れていない」の表し方は null だけにする
+        var review = MatchReview.Start(_matchId);
+        review.UpdateStats(MatchStats.Create(TeamMatchStats.Create(55, null, null, null, null, null).ShouldSucceed(), TeamMatchStats.Empty).ShouldSucceed());
+
+        review.UpdateStats(MatchStats.Create(TeamMatchStats.Empty, TeamMatchStats.Empty).ShouldSucceed());
+
+        review.Stats.ShouldBeNull();
+    }
+
+    // ---- 最終点を消す ----
+
+    [Fact]
+    public void ClearFinal_RatingWithReference_KeepsReference()
+    {
+        var review = ReviewWithAppearances(_player1);
+        review.RateFinal(_player1, Make.RatingOf(6.5m)).ShouldSucceed();
+        review.RecalculateReferenceScores(FinishedMatch(_verdy, _opponent, 2, 0), _verdy, _roster).ShouldSucceed();
+
+        review.ClearFinal(_player1);
+
+        review.Ratings.ShouldHaveSingleItem().ShouldBe(new PlayerRating(_player1, Reference: Make.RatingOf(7.0m), Final: null));
+    }
+
+    [Fact]
+    public void ClearFinal_RatingWithoutReference_RemovesRating()
+    {
+        var review = ReviewWithFinals((_player1, 6.5m), (_player2, 7.0m));
+
+        review.ClearFinal(_player1);
+
+        review.Ratings.ShouldHaveSingleItem().PlayerId.ShouldBe(_player2);
+    }
+
+    [Fact]
+    public void ClearFinal_NoRating_DoesNothing()
+    {
+        var review = ReviewWithFinals((_player2, 7.0m));
+
+        review.ClearFinal(_player1);
+
+        review.Ratings.ShouldHaveSingleItem().ShouldBe(new PlayerRating(_player2, Reference: null, Final: Make.RatingOf(7.0m)));
+    }
+
+    [Fact]
+    public void ClearFinal_AutomaticMvp_IsKeptUntilRecalculated()
+    {
+        // MVP を決め直すのは、呼ぶ側（UpdateAutomaticMvp）
+        var review = ReviewWithFinals((_player1, 6.5m), (_player2, 7.0m));
+        review.UpdateAutomaticMvp(_roster).ShouldSucceed();
+
+        review.ClearFinal(_player2);
+        review.Mvp.ShouldBe(new MvpSelection(_player2, IsManual: false));
+
+        review.UpdateAutomaticMvp(_roster).ShouldSucceed();
+        review.Mvp.ShouldBe(new MvpSelection(_player1, IsManual: false));
     }
 
     // ---- 参考点（作業指示書 D6） ----

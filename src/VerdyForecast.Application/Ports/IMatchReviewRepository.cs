@@ -4,8 +4,8 @@ using VerdyForecast.Domain.Reviews;
 namespace VerdyForecast.Application.Ports;
 
 /// <summary>
-/// 試合後のレビュー（出場の記録、採点、MVP、戦術タグ、メモ）の保存と取得
-/// （PlayerAppearances、PlayerRatings、MatchReviews、ReviewTags）。1試合に1つ。
+/// 試合後のレビュー（出場の記録、採点、MVP、戦術タグ、メモ、スタッツ）の保存と取得
+/// （PlayerAppearances、PlayerRatings、MatchReviews、ReviewTags、MatchStats）。1試合に1つ。
 /// </summary>
 public interface IMatchReviewRepository
 {

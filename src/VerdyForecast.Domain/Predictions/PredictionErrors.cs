@@ -17,4 +17,7 @@ public static class PredictionErrors
     public static readonly DomainError Locked = new("prediction.locked", "キックオフの時刻を過ぎたか、延期中または終了した試合なので、予想は入れたり変えたり消したりできません。");
 
     public static readonly DomainError NotVerdyMatch = new("prediction.notVerdyMatch", "ヴェルディが出ない試合には、予想を入れられません。");
+
+    /// <summary>モデルの予想を見たあとの削除（脅威モデルの T11）。API では 409 にする。</summary>
+    public static readonly DomainError ModelRevealed = new("prediction.modelRevealed", "モデルの予想を見たあとなので、予想は消せません（キックオフまでは変えられます）。");
 }

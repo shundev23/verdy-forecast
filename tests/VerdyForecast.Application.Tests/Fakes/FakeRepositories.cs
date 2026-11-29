@@ -1,0 +1,153 @@
+using VerdyForecast.Application.Ports;
+using VerdyForecast.Domain.Matches;
+using VerdyForecast.Domain.Players;
+using VerdyForecast.Domain.Predictions;
+using VerdyForecast.Domain.Reviews;
+using VerdyForecast.Domain.Tags;
+using VerdyForecast.Domain.Teams;
+
+namespace VerdyForecast.Application.Tests.Fakes;
+
+// リポジトリのフェイク。テストの準備で入れるもの（Seed）は、保存済みとして扱い、変更の数に入れない
+
+internal sealed class FakeMatchRepository(FakeDatabase database) : IMatchRepository
+{
+    private readonly Dictionary<ExternalId, MatchId> _externalIds = [];
+
+    public List<Match> Items { get; } = [];
+
+    public Match Seed(Match match)
+    {
+        Items.Add(match);
+        return match;
+    }
+
+    public Task<Match?> FindAsync(MatchId id, CancellationToken cancellationToken) =>
+        Task.FromResult(Items.SingleOrDefault(m => m.Id == id));
+
+    public Task<Match?> FindByExternalIdAsync(ExternalId externalId, CancellationToken cancellationToken) =>
+        Task.FromResult(_externalIds.TryGetValue(externalId, out var id) ? Items.SingleOrDefault(m => m.Id == id) : null);
+
+    public Task<IReadOnlyList<Match>> ListAsync(CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<Match>>([.. Items]);
+
+    public Task AddAsync(Match match, ExternalId externalId, CancellationToken cancellationToken)
+    {
+        match.WithId(Items.Count == 0 ? 1 : Items.Max(m => m.Id.Value) + 1);
+        Items.Add(match);
+        _externalIds.Add(externalId, match.Id);
+        database.RecordChange();
+        return Task.CompletedTask;
+    }
+
+    public Task AddExternalIdAsync(MatchId id, ExternalId externalId, CancellationToken cancellationToken)
+    {
+        _externalIds.Add(externalId, id);
+        database.RecordChange();
+        return Task.CompletedTask;
+    }
+}
+
+internal sealed class FakeTeamRepository(FakeDatabase database) : ITeamRepository
+{
+    private readonly Dictionary<ExternalId, TeamId> _externalIds = [];
+
+    public List<Team> Items { get; } = [];
+
+    public Team Seed(Team team, ExternalId externalId)
+    {
+        Items.Add(team);
+        _externalIds.Add(externalId, team.Id);
+        return team;
+    }
+
+    public Task<Team?> FindAsync(TeamId id, CancellationToken cancellationToken) =>
+        Task.FromResult(Items.SingleOrDefault(t => t.Id == id));
+
+    public Task<Team?> FindByExternalIdAsync(ExternalId externalId, CancellationToken cancellationToken) =>
+        Task.FromResult(_externalIds.TryGetValue(externalId, out var id) ? Items.SingleOrDefault(t => t.Id == id) : null);
+
+    public Task<IReadOnlyList<Team>> ListAsync(CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<Team>>([.. Items]);
+
+    public Task AddAsync(Team team, ExternalId externalId, CancellationToken cancellationToken)
+    {
+        team.WithId(Items.Count == 0 ? 1 : Items.Max(t => t.Id.Value) + 1);
+        Items.Add(team);
+        _externalIds.Add(externalId, team.Id);
+        database.RecordChange();
+        return Task.CompletedTask;
+    }
+
+    public Task AddExternalIdAsync(TeamId id, ExternalId externalId, CancellationToken cancellationToken)
+    {
+        _externalIds.Add(externalId, id);
+        database.RecordChange();
+        return Task.CompletedTask;
+    }
+}
+
+internal sealed class FakePlayerRepository : IPlayerRepository
+{
+    public List<Player> Items { get; } = [];
+
+    public Task<IReadOnlyList<Player>> ListAsync(CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<Player>>([.. Items]);
+}
+
+internal sealed class FakeTagRepository : ITagRepository
+{
+    public List<Tag> Items { get; } = [];
+
+    public Task<IReadOnlyList<Tag>> ListAsync(CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<Tag>>([.. Items]);
+}
+
+internal sealed class FakeMyPredictionRepository(FakeDatabase database) : IMyPredictionRepository
+{
+    public List<MyPrediction> Items { get; } = [];
+
+    public Task<MyPrediction?> FindByMatchAsync(MatchId matchId, CancellationToken cancellationToken) =>
+        Task.FromResult(Items.SingleOrDefault(p => p.MatchId == matchId));
+
+    public Task AddAsync(MyPrediction prediction, CancellationToken cancellationToken)
+    {
+        // 1試合に1つ（本番では DB の一意の制約）
+        Items.ShouldNotContain(p => p.MatchId == prediction.MatchId);
+        Items.Add(prediction);
+        database.RecordChange();
+        return Task.CompletedTask;
+    }
+
+    public Task RemoveAsync(MyPrediction prediction, CancellationToken cancellationToken)
+    {
+        Items.Remove(prediction).ShouldBeTrue();
+        database.RecordChange();
+        return Task.CompletedTask;
+    }
+}
+
+internal sealed class FakeMatchReviewRepository(FakeDatabase database) : IMatchReviewRepository
+{
+    public List<MatchReview> Items { get; } = [];
+
+    public Task<MatchReview?> FindByMatchAsync(MatchId matchId, CancellationToken cancellationToken) =>
+        Task.FromResult(Items.SingleOrDefault(r => r.MatchId == matchId));
+
+    public Task AddAsync(MatchReview review, CancellationToken cancellationToken)
+    {
+        // 1試合に1つ（本番では DB の一意の制約）
+        Items.ShouldNotContain(r => r.MatchId == review.MatchId);
+        Items.Add(review);
+        database.RecordChange();
+        return Task.CompletedTask;
+    }
+}
+
+internal sealed class FakeAuditLog(FakeDatabase database) : IAuditLog
+{
+    public List<AuditEntry> Entries { get; } = [];
+
+    public Task AddAsync(AuditEntry entry, CancellationToken cancellationToken)
+    {
+        Entries.Add(entry);
+        database.RecordChange();
+        return Task.CompletedTask;
+    }
+}

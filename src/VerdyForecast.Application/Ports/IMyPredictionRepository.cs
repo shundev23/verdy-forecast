@@ -12,7 +12,8 @@ public interface IMyPredictionRepository
     Task AddAsync(MyPrediction prediction, CancellationToken cancellationToken);
 
     /// <summary>
-    /// 予想を消す。消してよいか（試合が予定の状態で、キックオフより前か）は、呼ぶ前に <see cref="MyPrediction.CheckCanDelete"/> で確かめる。
+    /// 予想を消す。消してよいか（試合が予定の状態で、キックオフより前で、モデルの予想をまだ見せていないか）は、
+    /// 呼ぶ前に <see cref="MyPrediction.CheckCanDelete"/> で確かめる。
     /// 保存は <see cref="IUnitOfWork"/>。
     /// </summary>
     Task RemoveAsync(MyPrediction prediction, CancellationToken cancellationToken);
