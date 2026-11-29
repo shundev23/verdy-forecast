@@ -8,6 +8,7 @@ public sealed record TeamRatingChange(TeamId TeamId, double Before, double After
 
 /// <summary>
 /// 1試合を反映したときの変化。TeamRatings に「いつ時点の値か」と一緒に保存する材料。
-/// 試合前の値（Before）が、その試合の予測に使える値（キックオフ時点で分かっていた値）。
+/// 試合前の値（Before）は、その試合より前の試合だけから計算した値。ただし、保存する値は計算し直したときのデータで計算するので、
+/// あとから取り込んだ結果や、スコアの訂正も入る。予想に実際に使った値は、予想（Forecast）に保存した値を見る。
 /// </summary>
 public sealed record RatingChange(MatchId MatchId, KickoffTime Kickoff, TeamRatingChange Home, TeamRatingChange Away);

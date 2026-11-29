@@ -1,7 +1,9 @@
 using Microsoft.Extensions.Time.Testing;
 using VerdyForecast.Application.Common;
+using VerdyForecast.Application.Forecasts;
 using VerdyForecast.Application.Ports;
 using VerdyForecast.Application.Predictions;
+using VerdyForecast.Application.Ratings;
 using VerdyForecast.Application.Reviews;
 using VerdyForecast.Application.Tags;
 using VerdyForecast.Application.Tests.Fakes;
@@ -32,6 +34,8 @@ internal sealed class Harness
         Predictions = new(Database);
         Reviews = new(Database);
         AuditLog = new(Database);
+        Forecasts = new(Database);
+        TeamRatings = new(Database);
 
         if (registerVerdy)
         {
@@ -60,6 +64,12 @@ internal sealed class Harness
 
     public FakeTagSuggester Suggester { get; } = new();
 
+    public FakeForecastRepository Forecasts { get; }
+
+    public FakeModelVersionRepository ModelVersions { get; } = new();
+
+    public FakeTeamRatingRepository TeamRatings { get; }
+
     public FakeTimeProvider Clock { get; } = new(Kickoff.AddDays(-1));
 
     public VerdyTeamSettings VerdySettings { get; } = new(VerdyExternalId);
@@ -76,6 +86,21 @@ internal sealed class Harness
         var match = SeedScheduledMatch(home, away);
         match.RecordResult(Score.Create(homeGoals, awayGoals).ShouldSucceed()).ShouldSucceed();
         return match;
+    }
+
+    /// <summary>
+    /// 試合を入れる（ID は指定する）。score を指定すると、終わった試合にする（ホームから見た向き）。
+    /// シーズンを指定しなければ「2026-27」。
+    /// </summary>
+    public Match SeedMatch(int id, DateTimeOffset kickoff, TeamId home, TeamId away, (int Home, int Away)? score = null, string season = "2026-27")
+    {
+        var match = Match.Schedule(Season.Create(season).ShouldSucceed(), KickoffTime.From(kickoff), home, away).ShouldSucceed().WithId(id);
+        if (score is { } s)
+        {
+            match.RecordResult(Score.Create(s.Home, s.Away).ShouldSucceed()).ShouldSucceed();
+        }
+
+        return Matches.Seed(match);
     }
 
     /// <summary>時計を、キックオフから指定した秒数だけずらした時刻にする（負ならキックオフより前）。</summary>
@@ -97,4 +122,8 @@ internal sealed class Harness
         new(Matches, Teams, Players, Tags, Reviews, AuditLog, Database, VerdySettings, Clock);
 
     public SuggestTags SuggestTags() => new(Suggester, Tags);
+
+    public UpdateForecast UpdateForecast() => new(Matches, Teams, ModelVersions, Forecasts, Database, VerdySettings, Clock);
+
+    public RecalculateRatings RecalculateRatings() => new(Matches, ModelVersions, TeamRatings, Database, Clock);
 }

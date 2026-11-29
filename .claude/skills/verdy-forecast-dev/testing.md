@@ -80,6 +80,7 @@ npx playwright test
 - Testcontainers を使うテストは、Docker Desktop が起動している必要がある。CI では Microsoft がホストする Linux のエージェントで動かす。
 - ユースケースのテストでは、ポートのフェイクを `tests/VerdyForecast.Application.Tests/Fakes/` に手書きする（3-2 で決定）。フェイクは 3-1 のポートの約束（足したときに ID が決まる、同じユースケースで足した保存前のものも検索で返す）を守り、保存の回数と、保存していない変更の数を数える（`FakeDatabase`）。テストでは、成功したら変更のあとに1回だけ保存したこと、失敗したら何も保存せず監査ログも残さないことを確かめる。準備は `TestSupport/Harness.cs` にまとめる。
 - xUnit v3 では、取り消し（CancellationToken）を受け取るメソッドに `TestContext.Current.CancellationToken` を渡す（アナライザーの xUnit1051）。
+- 試合後の処理の段階になるユースケースは、`StageAsync` が保存しないこと（保存していない変更だけが残る）と、いくつかの段階をまとめて1回で保存できること（`StageCompositionTests`）を確かめる。することがないときは、失敗ではなく「何もしない」になることも確かめる。
 
 ## データリーケージのテスト
 

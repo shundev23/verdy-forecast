@@ -89,8 +89,8 @@ verdy-forecast/
 | `IMatchRepository`、`ITeamRepository` | 試合とチームの保存と取得。取得元での ID（`ExternalId`）と一緒に持ち、取得元ごとに別の ID を足せる | EF Core |
 | `IPlayerRepository`、`ITagRepository` | 選手名簿と、戦術タグのマスタの取得（登録と変更は、画面 S6 のユースケースを作るときに足す） | EF Core |
 | `IMyPredictionRepository`、`IMatchReviewRepository` | 自分の予想と、試合後のレビューの保存と取得（どちらも1試合に1つ） | EF Core |
-| `IForecastRepository`、`IModelVersionRepository` | モデルの予想の保存と取得と、モデルのバージョンの取得 | EF Core |
-| `ITeamRatingRepository`、`IEvaluationRepository` | 試合ごとのレーティングの変化と、答え合わせの結果（計算し直したら置き換える） | EF Core |
+| `IForecastRepository`、`IModelVersionRepository` | モデルの予想の保存と取得と、モデルのバージョンの取得（使うバージョンの選び方は Domain の `ModelVersion.SelectFor`。登録したバージョンの値は変えない） | EF Core |
+| `ITeamRatingRepository`、`IEvaluationRepository` | 試合ごとのレーティングの変化と、答え合わせの結果（計算し直したら置き換える。レーティングの計算の手順は、予想と同じ Domain の `EloReplay`） | EF Core |
 | `IAuditLog`、`IProcessedMessageStore` | 監査ログ（変わった項目は列挙型で、値とメモの本文は入れない）と、処理済みのメッセージ（二重処理の防止） | EF Core |
 | `IUnitOfWork` | 1回のユースケースの書き込みを、1つのトランザクションで保存する | EF Core |
 | `IMatchResultSource` | 全チームの試合の日程と結果の取得。受け取ること（受け取ったままのデータを返す）と、形式を確かめることを分ける | API-Football（だめなら Wikipedia や CSV に差し替える） |
@@ -115,8 +115,10 @@ verdy-forecast/
 - 定義されていない列挙値などのプログラムの誤りは例外にする。そのときも、エンティティを変える前に確かめる。
 - 想定した失敗は `Result` で返す。Domain にないエラーは `Common/ApplicationErrors`（Code の形は Domain とそろえる）。
 - 入力をすべて確かめてから、エンティティを変える（失敗したときに、途中まで変えたエンティティを残さない）。
-- 変更したら、変わった項目を監査ログ（`IAuditLog`）に残して、最後に1回だけ `IUnitOfWork.SaveChangesAsync` を呼ぶ。今と同じ内容なら、保存も監査ログもしない（`SaveKind.Unchanged`）。
+- 自分の記録（予想、レビュー）を変えたら、変わった項目を監査ログ（`IAuditLog`）に残して、最後に1回だけ `IUnitOfWork.SaveChangesAsync` を呼ぶ。今と同じ内容なら、保存も監査ログもしない（`SaveKind.Unchanged`）。試合後の処理の段階になるユースケース（下）は、入力を取らず、監査ログにも残さない（自分の記録ではなく、データから計算し直したものなので）。
 - ヴェルディのチームは、設定の `VerdyTeamSettings`（取得元での ID）で見つける。まだ取り込んでいなければ、`team.verdyNotRegistered` を返す。
+- 試合後の処理の段階になるユースケース（予想を作り直す `UpdateForecast`、レーティングを計算し直す `RecalculateRatings`、3-2b-2 の答え合わせ）は、保存しない変更 `StageAsync` と、それを呼んで変えたときだけ1回保存する `ExecuteAsync` を持つ（3-2b で決定）。3-2c のメッセージの処理は、いくつかの `StageAsync` と処理済みの記録を、1回の `SaveChangesAsync` にまとめる。結果は `StageOutcome`（変えた・同じ・することがない）で返し、することがないとき（次の試合やバージョンがない、ヴェルディ以外の試合など）は失敗にしない（失敗にすると、メッセージがリトライされてポイズンキューに入るため）。日程の誤りなど、直す必要があるものだけを失敗にする。
+- ヴェルディの次の試合は、予定の状態で、キックオフが今より後の試合のうち、いちばん早いもの（`Common/VerdySchedule`。予想のロックと同じ境目で、画面 S1 でも同じ決め方を使う）。
 - 外部のサービス（AI Language など）の応答は、信用しない入力として扱う（例: 戦術タグの候補は、マスタにある使用中のタグだけにする）。
 
 ## 試合後の処理の流れ（イベント駆動）

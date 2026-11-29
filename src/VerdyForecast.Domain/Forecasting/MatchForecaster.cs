@@ -1,7 +1,6 @@
 using VerdyForecast.Domain.Common;
 using VerdyForecast.Domain.Matches;
 using VerdyForecast.Domain.Ratings;
-using VerdyForecast.Domain.Teams;
 
 namespace VerdyForecast.Domain.Forecasting;
 
@@ -43,13 +42,17 @@ public static class MatchForecaster
         var latestUsable = target.Kickoff.Utc - ResultAvailableAfter;
         var dataAsOf = createdAt < latestUsable ? createdAt : latestUsable;
 
-        var ratings = RatingsBefore(target, history, model.Elo, dataAsOf);
-        if (ratings.IsFailure)
+        // Elo は、レーティングの計算し直しと同じ手順（EloReplay）で、予想する試合のシーズンまでを計算し直す（あとのシーズンは使わない）。
+        // 予想する試合も日程に加えるのは、history にその試合のシーズンやチームがなくても（シーズンの開幕戦など）予想を作れるようにするため。
+        // 予想する試合は、キックオフが dataAsOf より後なので、反映されない
+        var replay = EloReplay.Run([.. history, target], model.Elo, target.Season, dataAsOf);
+        if (replay.IsFailure)
         {
-            return Result.Failure<Forecast>(ratings.Error);
+            return Result.Failure<Forecast>(replay.Error);
         }
 
-        var (homeRating, awayRating) = ratings.Value;
+        var homeRating = replay.Value.Ratings[target.HomeTeamId];
+        var awayRating = replay.Value.Ratings[target.AwayTeamId];
         var expectedGoals = model.Coefficients.ExpectedGoalsFor(homeRating, awayRating);
         if (expectedGoals.IsFailure)
         {
@@ -67,54 +70,4 @@ public static class MatchForecaster
             expectedGoals.Value,
             distribution));
     }
-
-    private static Result<(double Home, double Away)> RatingsBefore(
-        Match target,
-        IReadOnlyCollection<Match> history,
-        EloSettings elo,
-        DateTimeOffset dataAsOf)
-    {
-        // シーズンの順番（最初の試合の日時の順）と、各シーズンのチーム。
-        // 予想する試合も加えるのは、history にその試合のシーズンやチームがなくても（シーズンの開幕戦など）予想を作れるようにするため。
-        // チームの並び順は結果に影響しない（RatingTable が平均をチームの ID の順に足す）
-        var seasons = history
-            .Append(target)
-            .GroupBy(m => m.Season)
-            .Select(g => new SeasonSchedule(
-                g.Key,
-                g.Min(m => m.Kickoff.Utc),
-                g.SelectMany(m => new[] { m.HomeTeamId, m.AwayTeamId }).Distinct().ToList()))
-            .OrderBy(s => s.FirstKickoff)
-            .ThenBy(s => s.Season.Value, StringComparer.Ordinal)
-            .ToList();
-        var targetSeasonIndex = seasons.FindIndex(s => s.Season == target.Season);
-
-        // 予想する試合のシーズンまでを、順に計算し直す（あとのシーズンは使わない）
-        var table = RatingTable.Create(elo);
-        foreach (var season in seasons.Take(targetSeasonIndex + 1))
-        {
-            var started = table.StartSeason(season.Season, season.Teams);
-            if (started.IsFailure)
-            {
-                return Result.Failure<(double, double)>(started.Error);
-            }
-
-            var playedBeforeCutoff = history
-                .Where(m => m.Season == season.Season && m.Score is not null && m.Kickoff.Utc <= dataAsOf)
-                .OrderBy(m => m.Kickoff.Utc)
-                .ThenBy(m => m.Id.Value);
-            foreach (var match in playedBeforeCutoff)
-            {
-                var applied = table.Apply(match);
-                if (applied.IsFailure)
-                {
-                    return Result.Failure<(double, double)>(applied.Error);
-                }
-            }
-        }
-
-        return Result.Success((table.Ratings[target.HomeTeamId], table.Ratings[target.AwayTeamId]));
-    }
-
-    private sealed record SeasonSchedule(Season Season, DateTimeOffset FirstKickoff, IReadOnlyCollection<TeamId> Teams);
 }
