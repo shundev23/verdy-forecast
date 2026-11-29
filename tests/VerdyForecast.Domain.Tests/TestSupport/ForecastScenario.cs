@@ -73,7 +73,8 @@ internal sealed class ForecastScenario
             Make.NameOf("test-v1"),
             EloSettings.Default,
             GoalModelCoefficients.Create(homeIntercept, Math.Log(1.1), 0.12).ShouldSucceed(),
-            KickoffTime.From(coefficientsDataCutoff ?? SeasonStart2025));
+            KickoffTime.From(coefficientsDataCutoff ?? SeasonStart2025),
+            beatsBaselines: true);
 
     public Match AddFinished(string season, DateTimeOffset kickoff, TeamId home, TeamId away, int homeGoals, int awayGoals)
     {

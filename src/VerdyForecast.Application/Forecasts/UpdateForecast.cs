@@ -2,6 +2,7 @@ using VerdyForecast.Application.Common;
 using VerdyForecast.Application.Ports;
 using VerdyForecast.Domain.Common;
 using VerdyForecast.Domain.Forecasting;
+using VerdyForecast.Domain.Matches;
 
 namespace VerdyForecast.Application.Forecasts;
 
@@ -29,7 +30,7 @@ public sealed record ForecastUpdate(StageOutcome Outcome, Forecast? Forecast, Fo
 
 /// <summary>
 /// ヴェルディの次の試合の、モデルの予想を作り直す（作業指示書 3-2）。試合後の処理（3-2c）が、レーティングの計算し直しのあとに呼ぶ
-/// （日程の取り込みのあとなど、ほかに呼ぶところは 3-2c と 7-2 で決める）。
+/// （日程の取り込みのあとなど、ほかに呼ぶところは 3-2c と 7-2 で決める）。「モデルの予想を見る」操作も、予想がまだないときに呼ぶ（3-2b-2）。
 /// モデルのバージョンは、係数の推定の締め切りがキックオフ以前で、いちばん新しいもの（<see cref="ModelVersion.SelectFor"/>）。
 /// 材料（モデルのバージョン、両チームの試合前の Elo、期待得点）が、その試合のいちばん新しい予想と同じなら、足さない
 /// （同じメッセージが何度届いても、同じ予想が増えないように）。キックオフのあとに作る予想は、画面にも答え合わせにも使わないので、足さない。
@@ -78,6 +79,16 @@ public sealed class UpdateForecast(
             return Skipped(ForecastSkipReason.NoUpcomingMatch);
         }
 
+        return await StageForAsync(next, schedule, cancellationToken);
+    }
+
+    /// <summary>
+    /// 呼ぶ側が、ヴェルディの次の試合だと確かめた試合の予想を作り直して足すが、保存はしない
+    /// （「モデルの予想を見る」操作で、予想がまだないときに使う。3-2b-2）。schedule は、すべての試合（next も含む）。
+    /// 返す理由は、NoModelVersion か KickoffReached だけ。
+    /// </summary>
+    internal async Task<Result<ForecastUpdate>> StageForAsync(Match next, IReadOnlyList<Match> schedule, CancellationToken cancellationToken)
+    {
         var version = ModelVersion.SelectFor(next.Kickoff, await modelVersions.ListAsync(cancellationToken));
         if (version is null)
         {

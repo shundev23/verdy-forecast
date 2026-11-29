@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Time.Testing;
 using VerdyForecast.Application.Common;
 using VerdyForecast.Application.Forecasts;
+using VerdyForecast.Application.Home;
 using VerdyForecast.Application.Ports;
 using VerdyForecast.Application.Predictions;
 using VerdyForecast.Application.Ratings;
@@ -126,4 +127,11 @@ internal sealed class Harness
     public UpdateForecast UpdateForecast() => new(Matches, Teams, ModelVersions, Forecasts, Database, VerdySettings, Clock);
 
     public RecalculateRatings RecalculateRatings() => new(Matches, ModelVersions, TeamRatings, Database, Clock);
+
+    public GetNextMatch GetNextMatch() => new(Matches, Teams, Predictions, VerdySettings, Clock);
+
+    public GetMyPrediction GetMyPrediction() => new(Matches, Teams, Predictions, VerdySettings, Clock);
+
+    public RevealModelForecast RevealModelForecast() =>
+        new(Matches, Teams, Predictions, Forecasts, ModelVersions, UpdateForecast(), Database, VerdySettings, Clock);
 }

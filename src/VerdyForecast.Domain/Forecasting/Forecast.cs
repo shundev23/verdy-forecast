@@ -60,4 +60,32 @@ public sealed class Forecast
 
     /// <summary>いちばん確率の高いスコア（答え合わせでの、モデルの予想スコア）。</summary>
     public Score MostLikelyScore { get; }
+
+    /// <summary>
+    /// 画面に見せる予想と、答え合わせに使う予想を選ぶ（作業指示書の 3-2b-2 の方針で決めたこと）。その試合の予想のうち、
+    /// 作った日時が今のキックオフより前で、いちばん新しいもの（同じ日時なら、あとに並んでいるもの）。なければ null。
+    /// 比べるのは、作ったときのキックオフではなく今のキックオフ（キックオフの日時は、取り込みであとから早まることがあるため）。
+    /// forecasts は、どれも match の試合の予想（違う試合のものがあれば、プログラムの誤りとして例外）。並びの順は問わない。
+    /// </summary>
+    public static Forecast? LatestBefore(Match match, IEnumerable<Forecast> forecasts)
+    {
+        ArgumentNullException.ThrowIfNull(match);
+        ArgumentNullException.ThrowIfNull(forecasts);
+
+        Forecast? latest = null;
+        foreach (var forecast in forecasts)
+        {
+            if (forecast.MatchId != match.Id)
+            {
+                throw new ArgumentException("ほかの試合の予想が入っています。", nameof(forecasts));
+            }
+
+            if (forecast.CreatedAt < match.Kickoff.Utc && (latest is null || forecast.CreatedAt >= latest.CreatedAt))
+            {
+                latest = forecast;
+            }
+        }
+
+        return latest;
+    }
 }

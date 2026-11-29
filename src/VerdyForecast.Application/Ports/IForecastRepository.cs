@@ -11,8 +11,9 @@ namespace VerdyForecast.Application.Ports;
 public interface IForecastRepository
 {
     /// <summary>
-    /// その試合の予想すべて（作った日時の順。同じ日時なら足した順）。画面に出すものと答え合わせに使うものは、
-    /// キックオフより前に作った最後の予想（選ぶのはユースケース）。
+    /// その試合の予想すべて（作った日時の順。同じ日時なら足した順）。画面に見せるものと答え合わせに使うものは、
+    /// 作った日時が今のキックオフより前の、いちばん新しい予想（選び方は Domain の <see cref="Forecast.LatestBefore"/>。
+    /// 同じ日時なら、この一覧であとに並んでいるものを選ぶので、足した順を守る）。
     /// </summary>
     Task<IReadOnlyList<Forecast>> ListByMatchAsync(MatchId matchId, CancellationToken cancellationToken);
 

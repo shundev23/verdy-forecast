@@ -56,10 +56,29 @@ public class ModelVersionTests
     public void SelectFor_NoVersions_ReturnsNull() =>
         ModelVersion.SelectFor(KickoffTime.From(_kickoff), []).ShouldBeNull();
 
-    private static ModelVersion VersionOf(string name, DateTimeOffset cutoff) =>
+    // ---- 「参考値」の判定（評価手順書 9.2。4-7 で登録する値をそのまま持つ） ----
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Create_KeepsBaselineVerdict(bool beatsBaselines) =>
+        VersionOf("v1", _kickoff, beatsBaselines).BeatsBaselines.ShouldBe(beatsBaselines);
+
+    [Fact]
+    public void SelectFor_DoesNotLookAtBaselineVerdict()
+    {
+        // 参考値のバージョンでも、締め切りがいちばん新しければ使う（画面で「参考値」と出すだけ）
+        var older = VersionOf("v1", _kickoff.AddDays(-30), beatsBaselines: true);
+        var newerReferenceOnly = VersionOf("v2", _kickoff.AddDays(-10), beatsBaselines: false);
+
+        ModelVersion.SelectFor(KickoffTime.From(_kickoff), [older, newerReferenceOnly]).ShouldBe(newerReferenceOnly);
+    }
+
+    private static ModelVersion VersionOf(string name, DateTimeOffset cutoff, bool beatsBaselines = true) =>
         ModelVersion.Create(
             Make.NameOf(name),
             EloSettings.Default,
             GoalModelCoefficients.Create(0.3, 0.1, 0.12).ShouldSucceed(),
-            KickoffTime.From(cutoff));
+            KickoffTime.From(cutoff),
+            beatsBaselines);
 }

@@ -16,8 +16,15 @@ internal sealed class FakeDatabase : IUnitOfWork
     /// <summary>最後の保存のあとに、足したり消したりした数（監査ログの記録も含む）。</summary>
     public int UnsavedChanges { get; private set; }
 
+    /// <summary>
+    /// 保存するときに呼ぶ処理。エンティティを直接変えるだけの変更（モデルの予想を見せた記録など）は、上の数に出ないので、
+    /// 保存の時点でその変更が入っているかを、ここで確かめる（保存のあとに変えても、本番の DB には残らないため）。
+    /// </summary>
+    public Action? OnSaving { get; set; }
+
     public Task SaveChangesAsync(CancellationToken cancellationToken)
     {
+        OnSaving?.Invoke();
         SaveCount++;
         UnsavedChanges = 0;
         return Task.CompletedTask;

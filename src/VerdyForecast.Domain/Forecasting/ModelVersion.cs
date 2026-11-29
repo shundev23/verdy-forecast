@@ -10,12 +10,13 @@ namespace VerdyForecast.Domain.Forecasting;
 /// </summary>
 public sealed record ModelVersion
 {
-    private ModelVersion(Name name, EloSettings elo, GoalModelCoefficients coefficients, KickoffTime coefficientsDataCutoff)
+    private ModelVersion(Name name, EloSettings elo, GoalModelCoefficients coefficients, KickoffTime coefficientsDataCutoff, bool beatsBaselines)
     {
         Name = name;
         Elo = elo;
         Coefficients = coefficients;
         CoefficientsDataCutoff = coefficientsDataCutoff;
+        BeatsBaselines = beatsBaselines;
     }
 
     /// <summary>バージョンの名前（例: 2026-08-01-v1。あとで登録するものほど、序数の順で後になるように付ける。作業指示書 4-7）。予想に記録する。</summary>
@@ -28,13 +29,25 @@ public sealed record ModelVersion
     /// <summary>係数の推定に使ったデータの締め切り。この日時より前に始まった試合だけで推定した（GoalModelFitter に渡した値）。</summary>
     public KickoffTime CoefficientsDataCutoff { get; }
 
-    public static ModelVersion Create(Name name, EloSettings elo, GoalModelCoefficients coefficients, KickoffTime coefficientsDataCutoff)
+    /// <summary>
+    /// analysis/ の過去のシーズンの検証（ウォークフォワード）で、2つのベースライン（一様、リーグ平均の頻度）に勝てたか（評価手順書 9.2）。
+    /// 勝てなかったバージョンの予想は、画面に「参考値」と出す。判定はバージョンと一緒に 4-7 で登録し、6-3 で画面に出す
+    /// （アプリの答え合わせからは決めない。ヴェルディの試合だけでは、数が少なくて判定が揺れるため。作業指示書の 3-2b で決めたこと）。
+    /// </summary>
+    public bool BeatsBaselines { get; }
+
+    public static ModelVersion Create(
+        Name name,
+        EloSettings elo,
+        GoalModelCoefficients coefficients,
+        KickoffTime coefficientsDataCutoff,
+        bool beatsBaselines)
     {
         ArgumentNullException.ThrowIfNull(name);
         ArgumentNullException.ThrowIfNull(elo);
         ArgumentNullException.ThrowIfNull(coefficients);
         ArgumentNullException.ThrowIfNull(coefficientsDataCutoff);
-        return new ModelVersion(name, elo, coefficients, coefficientsDataCutoff);
+        return new ModelVersion(name, elo, coefficients, coefficientsDataCutoff, beatsBaselines);
     }
 
     /// <summary>
