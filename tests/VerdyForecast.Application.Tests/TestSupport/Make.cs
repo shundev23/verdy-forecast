@@ -42,17 +42,22 @@ internal static class Make
 
     public static FinalRatingInput FinalOf(int playerId, decimal score) => new(new PlayerId(playerId), score);
 
-    /// <summary>モデルのバージョン（値は作り物）。Elo の設定と係数を指定しなければ、既定の Elo と、ホーム 0.3・アウェイ 0.1・傾き 0.12 の係数。</summary>
+    /// <summary>
+    /// モデルのバージョン（値は作り物）。Elo の設定と係数を指定しなければ、既定の Elo と、ホーム 0.3・アウェイ 0.1・傾き 0.12 の係数。
+    /// 「参考値」の判定は、指定しなければ、ベースラインに勝てた（参考値ではない）。
+    /// </summary>
     public static ModelVersion ModelVersionOf(
         string name,
         DateTimeOffset coefficientsDataCutoff,
         EloSettings? elo = null,
-        GoalModelCoefficients? coefficients = null) =>
+        GoalModelCoefficients? coefficients = null,
+        bool beatsBaselines = true) =>
         ModelVersion.Create(
             NameOf(name),
             elo ?? EloSettings.Default,
             coefficients ?? GoalModelCoefficients.Create(0.3, 0.1, 0.12).ShouldSucceed(),
-            KickoffTime.From(coefficientsDataCutoff));
+            KickoffTime.From(coefficientsDataCutoff),
+            beatsBaselines);
 
     public static TeamStatsInput TeamStatsOf(
         int? possessionPercent = null,

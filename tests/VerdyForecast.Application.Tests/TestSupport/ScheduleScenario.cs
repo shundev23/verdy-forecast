@@ -1,3 +1,5 @@
+using VerdyForecast.Application.Ports;
+using VerdyForecast.Application.Tests.Fakes;
 using VerdyForecast.Domain.Matches;
 using VerdyForecast.Domain.Teams;
 
@@ -7,7 +9,7 @@ namespace VerdyForecast.Application.Tests.TestSupport;
 /// 予想とレーティングのテスト用の日程（2026-27 シーズン。値はすべて作り物）。
 /// 11月21日: ヴェルディ 2-0 ほかのチーム。11月22日: 相手 1-1 チーム4。
 /// 12月5日 05:00（Harness.Kickoff）: ヴェルディ 対 相手（ID 10、予定）。12月12日: ほかのチーム 対 ヴェルディ（ID 11、予定）。
-/// モデルのバージョンは「v1」（係数の推定の締め切りは、2026年8月1日）。
+/// モデルのバージョンは「v1」（係数の推定の締め切りは、2026年8月1日）。チーム4（ID 4）も、チームの一覧に入れる。
 /// </summary>
 internal static class ScheduleScenario
 {
@@ -26,6 +28,7 @@ internal static class ScheduleScenario
 
     public static void Seed(Harness harness)
     {
+        harness.Teams.Seed(Team.Create(Make.NameOf("チーム4")).WithId(Team4.Value), new ExternalId("test-source", "team-4"));
         harness.SeedMatch(1, FirstResultKickoff, Harness.Verdy, Harness.OtherTeam, (2, 0));
         harness.SeedMatch(2, new DateTimeOffset(2026, 11, 22, 5, 0, 0, TimeSpan.Zero), Harness.Opponent, Team4, (1, 1));
         harness.SeedMatch(NextMatchId.Value, Harness.Kickoff, Harness.Verdy, Harness.Opponent);

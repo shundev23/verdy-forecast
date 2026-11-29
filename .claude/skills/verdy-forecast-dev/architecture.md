@@ -89,7 +89,7 @@ verdy-forecast/
 | `IMatchRepository`、`ITeamRepository` | 試合とチームの保存と取得。取得元での ID（`ExternalId`）と一緒に持ち、取得元ごとに別の ID を足せる | EF Core |
 | `IPlayerRepository`、`ITagRepository` | 選手名簿と、戦術タグのマスタの取得（登録と変更は、画面 S6 のユースケースを作るときに足す） | EF Core |
 | `IMyPredictionRepository`、`IMatchReviewRepository` | 自分の予想と、試合後のレビューの保存と取得（どちらも1試合に1つ） | EF Core |
-| `IForecastRepository`、`IModelVersionRepository` | モデルの予想の保存と取得と、モデルのバージョンの取得（使うバージョンの選び方は Domain の `ModelVersion.SelectFor`。登録したバージョンの値は変えない） | EF Core |
+| `IForecastRepository`、`IModelVersionRepository` | モデルの予想の保存と取得と、モデルのバージョンの取得（使うバージョンの選び方は Domain の `ModelVersion.SelectFor`、見せる予想と答え合わせに使う予想の選び方は `Forecast.LatestBefore`。登録したバージョンの値は変えない。バージョンは「参考値」の判定も持つ） | EF Core |
 | `ITeamRatingRepository`、`IEvaluationRepository` | 試合ごとのレーティングの変化と、答え合わせの結果（計算し直したら置き換える。レーティングの計算の手順は、予想と同じ Domain の `EloReplay`） | EF Core |
 | `IAuditLog`、`IProcessedMessageStore` | 監査ログ（変わった項目は列挙型で、値とメモの本文は入れない）と、処理済みのメッセージ（二重処理の防止） | EF Core |
 | `IUnitOfWork` | 1回のユースケースの書き込みを、1つのトランザクションで保存する | EF Core |
@@ -109,7 +109,7 @@ verdy-forecast/
 
 ## ユースケース（Application に置く）
 
-置き場所は `src/VerdyForecast.Application/` の、機能ごとのフォルダ（`Predictions/`、`Reviews/`、`Tags/` など。作業指示書 3-2）。
+置き場所は `src/VerdyForecast.Application/` の、機能ごとのフォルダ（`Predictions/`、`Reviews/`、`Tags/`、画面 S1 の `Home/` など。作業指示書 3-2）。
 
 - 1つのユースケースを1つのクラスにして、`ExecuteAsync(入力, CancellationToken)` を持たせる。使うポートと `TimeProvider` はコンストラクターで受け取る（DI で登録する）。入力は record（`〜Command`）で、Domain の値オブジェクトに直すのはユースケース。入力が ID や文字列の1つだけなら、record にせずにそのまま受け取る（例: 予想を消すときの試合の ID、タグの候補を出すときのメモ）。
 - 定義されていない列挙値などのプログラムの誤りは例外にする。そのときも、エンティティを変える前に確かめる。
@@ -117,8 +117,10 @@ verdy-forecast/
 - 入力をすべて確かめてから、エンティティを変える（失敗したときに、途中まで変えたエンティティを残さない）。
 - 自分の記録（予想、レビュー）を変えたら、変わった項目を監査ログ（`IAuditLog`）に残して、最後に1回だけ `IUnitOfWork.SaveChangesAsync` を呼ぶ。今と同じ内容なら、保存も監査ログもしない（`SaveKind.Unchanged`）。試合後の処理の段階になるユースケース（下）は、入力を取らず、監査ログにも残さない（自分の記録ではなく、データから計算し直したものなので）。
 - ヴェルディのチームは、設定の `VerdyTeamSettings`（取得元での ID）で見つける。まだ取り込んでいなければ、`team.verdyNotRegistered` を返す。
-- 試合後の処理の段階になるユースケース（予想を作り直す `UpdateForecast`、レーティングを計算し直す `RecalculateRatings`、3-2b-2 の答え合わせ）は、保存しない変更 `StageAsync` と、それを呼んで変えたときだけ1回保存する `ExecuteAsync` を持つ（3-2b で決定）。3-2c のメッセージの処理は、いくつかの `StageAsync` と処理済みの記録を、1回の `SaveChangesAsync` にまとめる。結果は `StageOutcome`（変えた・同じ・することがない）で返し、することがないとき（次の試合やバージョンがない、ヴェルディ以外の試合など）は失敗にしない（失敗にすると、メッセージがリトライされてポイズンキューに入るため）。日程の誤りなど、直す必要があるものだけを失敗にする。
+- 試合後の処理の段階になるユースケース（予想を作り直す `UpdateForecast`、レーティングを計算し直す `RecalculateRatings`、3-2b-3 の答え合わせ）は、保存しない変更 `StageAsync` と、それを呼んで変えたときだけ1回保存する `ExecuteAsync` を持つ（3-2b で決定）。3-2c のメッセージの処理は、いくつかの `StageAsync` と処理済みの記録を、1回の `SaveChangesAsync` にまとめる。結果は `StageOutcome`（変えた・同じ・することがない）で返し、することがないとき（次の試合やバージョンがない、ヴェルディ以外の試合など）は失敗にしない（失敗にすると、メッセージがリトライされてポイズンキューに入るため）。日程の誤りなど、直す必要があるものだけを失敗にする。
 - ヴェルディの次の試合は、予定の状態で、キックオフが今より後の試合のうち、いちばん早いもの（`Common/VerdySchedule`。予想のロックと同じ境目で、画面 S1 でも同じ決め方を使う）。
+- 画面の取得のユースケース（S1 の `Home/GetNextMatch`、S2 の `Predictions/GetMyPrediction`）は読むだけで、`IUnitOfWork` を受け取らない。モデルの出力（予想、Elo、期待得点）も読まない（脅威モデルの T11。ArchitectureTests の `ScreenReadTests` で確かめる）。結果がないとき（次の試合がないなど）は、失敗にせず null で返す。
+- モデルの予想を見せるのは `Predictions/RevealModelForecast` だけ（T11。3-2b-2）。キックオフ前は今の次の試合だけを見せ、予想を実際に返すときだけ、初めて見せた日時と写しを記録する。返すものを全部作ってから記録して、変えたときだけ1回保存する。予想がまだないときは、`UpdateForecast` の段階（次の試合だと確かめた試合を渡す入口）で作り、見せた記録と一緒に保存する。初めて見せたことは、自分の予想の変更だが、監査ログには入れない（日時を一度だけ記録して変えないので、その日時が記録になる。T11、T14。上の監査ログの決まりの例外）。
 - 外部のサービス（AI Language など）の応答は、信用しない入力として扱う（例: 戦術タグの候補は、マスタにある使用中のタグだけにする）。
 
 ## 試合後の処理の流れ（イベント駆動）

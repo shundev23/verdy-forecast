@@ -9,7 +9,7 @@ namespace VerdyForecast.Domain.Predictions;
 /// 試合前の自分の予想（ヴェルディから見た向き）。1試合に1つ。
 /// 入れる・変える・消すことができるのは、試合が予定の状態で、今がキックオフより前のときだけ（作業指示書 2-3）。
 /// ロックはキックオフの時刻で判定するので、ロックの瞬間に動く処理はない。
-/// モデルの予想を見せたら、その日時を記録する。見せたあとも変えられるが、消すことはできない（脅威モデルの T11）。
+/// モデルの予想を見せたら、その日時と、そのときの予想の写しを記録する。見せたあとも変えられるが、消すことはできない（脅威モデルの T11）。
 /// </summary>
 public sealed class MyPrediction
 {
@@ -56,12 +56,25 @@ public sealed class MyPrediction
 
     /// <summary>
     /// モデルの予想を初めて見せた日時（UTC）。まだ見せていなければ null（脅威モデルの T11）。
-    /// 見せたあとも、キックオフまでは予想を変えられる。答え合わせでは、見せたあとに変えた予想を区別する（<see cref="ChangedAfterModelRevealed"/>）。
+    /// 見せたあとも、キックオフまでは予想を変えられる。答え合わせは、見せたときの写し（<see cref="SnapshotAtModelReveal"/>）と、
+    /// 最後の予想の両方で行う。
     /// </summary>
     public DateTimeOffset? ModelRevealedAt { get; private set; }
 
-    /// <summary>モデルの予想を見せたあとに、予想を変えたか（見せたのと同じ時刻の変更は、見せる前とみなす）。</summary>
-    public bool ChangedAfterModelRevealed => ModelRevealedAt is { } revealedAt && UpdatedAt > revealedAt;
+    /// <summary>
+    /// モデルの予想を初めて見せたときの、予想の写し（答え合わせの「見る前の予想」）。まだ見せていなければ null。
+    /// 見せた日時と一緒に記録して、そのあとは変えない（見せた日時があるときは、必ず写しもある）。
+    /// </summary>
+    public PredictionSnapshot? SnapshotAtModelReveal { get; private set; }
+
+    /// <summary>
+    /// モデルの予想を見せたあとに、予想を変えたか。見せたときの写しと、今の予想を比べる
+    /// （変えて元に戻したときは、変えていないとみなす。答え合わせの「見る前の予想」と「最後の予想」の中身が違うときに true。
+    /// 作業指示書の 3-2b-2 の方針で決めたこと）。
+    /// </summary>
+    /// <remarks>3択は予想スコアから決まる（<see cref="Validate"/> で確かめている）ので、予想スコアと％を比べる。record なので、値で比べる。</remarks>
+    public bool ChangedAfterModelRevealed =>
+        SnapshotAtModelReveal is { } snapshot && (snapshot.PredictedScore != PredictedScore || snapshot.Percentages != Percentages);
 
     /// <summary>予想を入れる。現在時刻は TimeProvider から1回だけ読む。</summary>
     public static Result<MyPrediction> Create(
@@ -139,13 +152,20 @@ public sealed class MyPrediction
     }
 
     /// <summary>
-    /// モデルの予想を見せたことを記録する。記録するのは初めてのときだけで、2回目以降は何もしない。
-    /// キックオフのあとに初めて見せたときも記録する（予想はもう変えられないので、答え合わせの区別には影響しない）。
+    /// モデルの予想を見せたことを記録する。記録するのは初めてのときだけで、見せた日時と、そのときの予想の写しを残す。
+    /// 2回目以降は何もしない。キックオフのあとに初めて見せたときも記録する（予想はもう変えられないので、写しは最後の予想と同じになる）。
+    /// 予想を実際に見せるときだけ呼ぶ（見せられなかったときに呼ぶと、消せなくなり、写しもそこで決まってしまう。脅威モデルの T11）。
     /// </summary>
     public void RecordModelRevealed(TimeProvider clock)
     {
         ArgumentNullException.ThrowIfNull(clock);
-        ModelRevealedAt ??= clock.GetUtcNow();
+        if (ModelRevealedAt is not null)
+        {
+            return;
+        }
+
+        ModelRevealedAt = clock.GetUtcNow();
+        SnapshotAtModelReveal = new PredictionSnapshot(Choice, PredictedScore, Percentages, EvaluationPercentages, EvaluationSource, UpdatedAt);
     }
 
     private static DomainError? CheckOpen(Match match, DateTimeOffset now) =>
