@@ -96,7 +96,7 @@ verdy-forecast/
 | `IMatchResultSource` | 全チームの試合の日程と結果の取得。受け取ること（受け取ったままのデータを返す）と、形式を確かめることを分ける | API-Football（だめなら Wikipedia や CSV に差し替える） |
 | `IRawDataStore` | 取得データの原本の保存と SHA-256 の記録（上書きしない。取り込みの成否や形式にかかわらず、すぐに保存する） | Blob Storage と SQL |
 | `IFetchLog` | 取得を試した記録（最後に取れた日時を出して、取得元が止まっているときに「データが古い」と知らせる。すぐに保存する） | EF Core |
-| `ITagSuggester` | 試合後のメモから、戦術タグの候補になる語句を出す（マスタにあるタグだけを採るのはユースケース。スタッツは、3-2 でスタッツを入力できるようになってから足す） | Azure AI Language |
+| `ITagSuggester` | 試合後のメモから、戦術タグの候補になる語句を出す（マスタにある使用中のタグだけを採るのはユースケース。AI Language は文章だけを受け取るので、スタッツは渡さない。3-2 で決定） | Azure AI Language |
 | `IEventPublisher` | 「試合が終わった」などのメッセージを送る（その処理の書き込みを保存したあとに送る） | Storage のキュー |
 
 - どのメソッドも非同期にして、最後の引数で `CancellationToken` を受け取る。ポートは interface にする（ArchitectureTests の `PortConventionTests` で確かめる）。
@@ -106,6 +106,18 @@ verdy-forecast/
 - 外部から受け取るデータは、Application の record（取得元の ID と値のまま）で受け取る。Domain の型に直すのはユースケースで、そのときに値オブジェクトの作成で確かめる。
 - 時刻は `TimeProvider`（.NET 標準）を使う。テストでは `FakeTimeProvider` に差し替える。
 - 取得元を差し替えるときは、Infrastructure に新しい実装を足して、DI の登録を変える。取り込み済みのチームと試合には、新しい取得元での ID を足して結びつける（チームは名前、試合はシーズン・キックオフ・両チームで見つける）。そうしないと、同じチームと試合が二重にできる。
+
+## ユースケース（Application に置く）
+
+置き場所は `src/VerdyForecast.Application/` の、機能ごとのフォルダ（`Predictions/`、`Reviews/`、`Tags/` など。作業指示書 3-2）。
+
+- 1つのユースケースを1つのクラスにして、`ExecuteAsync(入力, CancellationToken)` を持たせる。使うポートと `TimeProvider` はコンストラクターで受け取る（DI で登録する）。入力は record（`〜Command`）で、Domain の値オブジェクトに直すのはユースケース。入力が ID や文字列の1つだけなら、record にせずにそのまま受け取る（例: 予想を消すときの試合の ID、タグの候補を出すときのメモ）。
+- 定義されていない列挙値などのプログラムの誤りは例外にする。そのときも、エンティティを変える前に確かめる。
+- 想定した失敗は `Result` で返す。Domain にないエラーは `Common/ApplicationErrors`（Code の形は Domain とそろえる）。
+- 入力をすべて確かめてから、エンティティを変える（失敗したときに、途中まで変えたエンティティを残さない）。
+- 変更したら、変わった項目を監査ログ（`IAuditLog`）に残して、最後に1回だけ `IUnitOfWork.SaveChangesAsync` を呼ぶ。今と同じ内容なら、保存も監査ログもしない（`SaveKind.Unchanged`）。
+- ヴェルディのチームは、設定の `VerdyTeamSettings`（取得元での ID）で見つける。まだ取り込んでいなければ、`team.verdyNotRegistered` を返す。
+- 外部のサービス（AI Language など）の応答は、信用しない入力として扱う（例: 戦術タグの候補は、マスタにある使用中のタグだけにする）。
 
 ## 試合後の処理の流れ（イベント駆動）
 

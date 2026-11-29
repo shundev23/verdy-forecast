@@ -3,7 +3,7 @@ using VerdyForecast.Domain.Common;
 namespace VerdyForecast.Application.Ports;
 
 /// <summary>
-/// 試合後のメモから、戦術タグの候補を出す（実装は Azure AI Language）。スタッツも渡すのは、スタッツを入力できるようになってから。
+/// 試合後のメモから、戦術タグの候補を出す（実装は Azure AI Language）。AI Language は文章だけを受け取るので、スタッツは渡さない（3-2 で決定）。
 /// 送り先は許可リストのものだけで、タイムアウトとリトライは実装が受け持つ。メモの本文はログに出さない。
 /// </summary>
 public interface ITagSuggester

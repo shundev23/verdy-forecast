@@ -8,6 +8,7 @@ using VerdyForecast.Domain.Players;
 using VerdyForecast.Domain.Predictions;
 using VerdyForecast.Domain.Ratings;
 using VerdyForecast.Domain.Reviews;
+using VerdyForecast.Domain.Tags;
 
 namespace VerdyForecast.Domain.Tests.Common;
 
@@ -35,6 +36,7 @@ public partial class DomainErrorCatalogTests
         _allErrors.ShouldContain(RatingErrors.OutOfOrder);
         _allErrors.ShouldContain(ForecastErrors.NotConverged);
         _allErrors.ShouldContain(EvaluationErrors.NoEvaluations);
+        _allErrors.ShouldContain(TagErrors.KeywordRequired);
     }
 
     [Fact]

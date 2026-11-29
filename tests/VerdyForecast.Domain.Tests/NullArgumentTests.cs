@@ -87,6 +87,7 @@ public class NullArgumentTests
         ("MyPrediction.Change", "predictedScore", () => Prediction().Change(Scheduled(), TeamOutcome.Win, null!, null, Clock())),
         ("MyPrediction.CheckCanDelete", "match", () => Prediction().CheckCanDelete(null!, Clock())),
         ("MyPrediction.CheckCanDelete", "clock", () => Prediction().CheckCanDelete(Scheduled(), null!)),
+        ("MyPrediction.RecordModelRevealed", "clock", () => Prediction().RecordModelRevealed(null!)),
 
         // Elo
         ("Elo.HomeRatingChange", "score", () => Elo.HomeRatingChange(1500, 1500, null!, EloSettings.Default)),
@@ -108,10 +109,16 @@ public class NullArgumentTests
         ("MatchReview.ResetMvpToAutomatic", "roster", () => Review().ResetMvpToAutomatic(null!)),
         ("ReferenceScoreRule.CalculateV1", "appearance", () => ReferenceScoreRule.CalculateV1(null!, Position.Forward, Make.TeamScoreOf(1, 0))),
         ("ReferenceScoreRule.CalculateV1", "verdyScore", () => ReferenceScoreRule.CalculateV1(Make.AppearanceOf(_player), Position.Forward, null!)),
+        ("MatchStats.Create", "verdy", () => MatchStats.Create(null!, TeamMatchStats.Empty)),
+        ("MatchStats.Create", "opponent", () => MatchStats.Create(TeamMatchStats.Empty, null!)),
 
         // タグとチーム
-        ("Tag.Create", "name", () => Tag.Create(null!, TagKind.Good)),
-        ("Tag.Rename", "name", () => Tag.Create(Make.NameOf(), TagKind.Good).Rename(null!)),
+        ("Tag.Create", "name", () => Tag.Create(null!, TagKind.Good, TagKeywords.None)),
+        ("Tag.Create", "keywords", () => Tag.Create(Make.NameOf(), TagKind.Good, null!)),
+        ("Tag.Rename", "name", () => NewTag().Rename(null!)),
+        ("Tag.ChangeKeywords", "keywords", () => NewTag().ChangeKeywords(null!)),
+        ("Tag.IsSuggestedBy", "phrase", () => NewTag().IsSuggestedBy(null!)),
+        ("TagKeywords.Create", "values", () => TagKeywords.Create(null!)),
         ("Team.Create", "name", () => Team.Create(null!)),
         ("Team.Rename", "name", () => Team.Create(Make.NameOf()).Rename(null!)),
     ];
@@ -145,6 +152,8 @@ public class NullArgumentTests
         MyPrediction.Create(Scheduled(), _verdy, TeamOutcome.Win, Make.TeamScoreOf(2, 1), null, Clock()).ShouldSucceed();
 
     private static MatchReview Review() => MatchReview.Start(Scheduled().Id);
+
+    private static Tag NewTag() => Tag.Create(Make.NameOf(), TagKind.Good, TagKeywords.None);
 
     private static GoalModelCoefficients Coefficients() => GoalModelCoefficients.Create(0.3, 0.1, 0.12).ShouldSucceed();
 

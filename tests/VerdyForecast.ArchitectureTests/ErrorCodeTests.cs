@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 using ArchUnitNET.Domain.Dependencies;
 using ArchUnitNET.Fluent.Conditions;
 using ArchUnitNET.xUnitV3;
+using VerdyForecast.Application.Common;
 using VerdyForecast.Application.Ports;
 using VerdyForecast.Domain.Common;
 using static VerdyForecast.ArchitectureTests.ProjectArchitecture;
@@ -23,10 +24,13 @@ public partial class ErrorCodeTests
         [.. new[] { DomainAssembly, ApplicationAssembly, InfrastructureAssembly, ApiAssembly, FunctionsAssembly }.SelectMany(ErrorsIn)];
 
     [Fact]
-    public void Errors_IncludeApplicationErrors() =>
+    public void Errors_IncludeApplicationErrors()
+    {
         // リフレクションで見つけられていないと、下のテストが何も確かめずに通ってしまうので、Application のエラーで確かめる
         // （Application にエラーのクラスを足したら、ここにも1つずつ足す）
         Assert.Contains(PortErrors.SourceUnavailable, _allErrors);
+        Assert.Contains(ApplicationErrors.MatchNotFound, _allErrors);
+    }
 
     [Fact]
     public void DomainErrors_AreCreatedOnlyInErrorsClasses() =>

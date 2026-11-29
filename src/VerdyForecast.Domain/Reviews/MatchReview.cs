@@ -7,7 +7,7 @@ using VerdyForecast.Domain.Teams;
 namespace VerdyForecast.Domain.Reviews;
 
 /// <summary>
-/// 試合後のレビュー（出場の記録、採点、MVP、戦術タグ、メモ）。1試合に1つ。
+/// 試合後のレビュー（出場の記録、採点、MVP、戦術タグ、メモ、スタッツ）。1試合に1つ。
 /// 参考点は <see cref="RecalculateReferenceScores"/>、MVP の自動の決定は <see cref="UpdateAutomaticMvp"/> で行う（作業指示書 2-4）。
 /// 出場の記録や採点を直したあとに、これらを呼び直すのは、呼ぶ側（Application）の役目。
 /// </summary>
@@ -31,6 +31,9 @@ public sealed class MatchReview
 
     /// <summary>メモ。最大文字数は作業指示書の D10（3-3）で決めて、入力の検証で確かめる。</summary>
     public string Memo { get; private set; } = string.Empty;
+
+    /// <summary>ヴェルディと相手のスタッツ。入れていなければ null（どの項目も空のスタッツは持たない）。</summary>
+    public MatchStats? Stats { get; private set; }
 
     public static MatchReview Start(MatchId matchId) => new(matchId);
 
@@ -82,6 +85,19 @@ public sealed class MatchReview
         return Result.Success();
     }
 
+    /// <summary>
+    /// 付けた最終点を消す。参考点も最終点もなくなった選手は、採点の一覧から外す。最終点がなければ何もしない。
+    /// MVP は変えないので、自動の MVP は呼ぶ側で決め直す（<see cref="UpdateAutomaticMvp"/>）。
+    /// </summary>
+    public void ClearFinal(PlayerId playerId)
+    {
+        var index = _ratings.FindIndex(r => r.PlayerId == playerId);
+        if (index >= 0)
+        {
+            ReplaceRating(index, _ratings[index] with { Final = null });
+        }
+    }
+
     /// <summary>MVP を手で選ぶ。出場した選手だけ。</summary>
     public Result ChooseMvp(PlayerId playerId)
     {
@@ -97,7 +113,8 @@ public sealed class MatchReview
     /// <summary>
     /// 出場した全員の参考点を、作業指示書 D6 のルール v1 で計算し直す。自分が付けた最終点はそのまま残す。
     /// 終わった試合だけ。出場した選手が1人でも名簿にいなければ、何も変えずに失敗を返す。
-    /// ポジションは名簿の今の値を使う（計算した参考点は保存するので、あとでポジションを変えても過去の参考点は変わらない）。
+    /// ポジションは名簿の今の値を使う（計算した参考点は保存するので、あとでポジションを変えても、計算し直すまでは過去の参考点は変わらない。
+    /// Application は、レビューを保存するたびに計算し直す）。
     /// </summary>
     public Result RecalculateReferenceScores(Match match, TeamId verdyTeamId, IReadOnlyCollection<Player> roster)
     {
@@ -165,23 +182,31 @@ public sealed class MatchReview
 
     public void UpdateMemo(string? memo) => Memo = memo ?? string.Empty;
 
+    /// <summary>
+    /// スタッツを入れる。null か、両チームともどの項目も入れていないスタッツなら、入れていない状態（null）にする
+    /// （「入れていない」の表し方を1つにして、保存し直したときに変わったと数えないため）。
+    /// </summary>
+    public void UpdateStats(MatchStats? stats) => Stats = stats is { IsEmpty: true } ? null : stats;
+
     private bool HasAppeared(PlayerId playerId) => _appearances.Exists(a => a.PlayerId == playerId);
 
-    // 参考点を入れる。最終点はそのまま。参考点も最終点もなくなった選手は、採点の一覧から外す
+    // 参考点を入れる。最終点はそのまま
     private void SetReference(PlayerId playerId, RatingScore? reference)
     {
         var index = _ratings.FindIndex(r => r.PlayerId == playerId);
-        if (index < 0)
+        if (index >= 0)
         {
-            if (reference is not null)
-            {
-                _ratings.Add(new PlayerRating(playerId, Reference: reference, Final: null));
-            }
-
-            return;
+            ReplaceRating(index, _ratings[index] with { Reference = reference });
         }
+        else if (reference is not null)
+        {
+            _ratings.Add(new PlayerRating(playerId, Reference: reference, Final: null));
+        }
+    }
 
-        var updated = _ratings[index] with { Reference = reference };
+    // 採点を置き換える。参考点も最終点もなくなった選手は、採点の一覧から外す
+    private void ReplaceRating(int index, PlayerRating updated)
+    {
         if (updated.Reference is null && updated.Final is null)
         {
             _ratings.RemoveAt(index);

@@ -1,0 +1,100 @@
+using Microsoft.Extensions.Time.Testing;
+using VerdyForecast.Application.Common;
+using VerdyForecast.Application.Ports;
+using VerdyForecast.Application.Predictions;
+using VerdyForecast.Application.Reviews;
+using VerdyForecast.Application.Tags;
+using VerdyForecast.Application.Tests.Fakes;
+using VerdyForecast.Domain.Matches;
+using VerdyForecast.Domain.Teams;
+
+namespace VerdyForecast.Application.Tests.TestSupport;
+
+/// <summary>
+/// ユースケースのテストの準備。ポートのフェイクをまとめて持ち、ユースケースを作る。
+/// チームは、ヴェルディ（ID 1）と相手（ID 2）とほかのチーム（ID 3）を登録済みにする。時計は、試合のキックオフの1日前から始める。
+/// </summary>
+internal sealed class Harness
+{
+    public static readonly ExternalId VerdyExternalId = new("test-source", "team-verdy");
+    public static readonly TeamId Verdy = new(1);
+    public static readonly TeamId Opponent = new(2);
+    public static readonly TeamId OtherTeam = new(3);
+    public static readonly MatchId MatchId = new(10);
+
+    /// <summary>試合のキックオフ（2026年12月5日 05:00 UTC）。</summary>
+    public static readonly DateTimeOffset Kickoff = new(2026, 12, 5, 5, 0, 0, TimeSpan.Zero);
+
+    public Harness(bool registerVerdy = true)
+    {
+        Matches = new(Database);
+        Teams = new(Database);
+        Predictions = new(Database);
+        Reviews = new(Database);
+        AuditLog = new(Database);
+
+        if (registerVerdy)
+        {
+            Teams.Seed(Team.Create(Make.NameOf("ヴェルディ")).WithId(Verdy.Value), VerdyExternalId);
+        }
+
+        Teams.Seed(Team.Create(Make.NameOf("相手のチーム")).WithId(Opponent.Value), new ExternalId("test-source", "team-opponent"));
+        Teams.Seed(Team.Create(Make.NameOf("ほかのチーム")).WithId(OtherTeam.Value), new ExternalId("test-source", "team-other"));
+    }
+
+    public FakeDatabase Database { get; } = new();
+
+    public FakeMatchRepository Matches { get; }
+
+    public FakeTeamRepository Teams { get; }
+
+    public FakePlayerRepository Players { get; } = new();
+
+    public FakeTagRepository Tags { get; } = new();
+
+    public FakeMyPredictionRepository Predictions { get; }
+
+    public FakeMatchReviewRepository Reviews { get; }
+
+    public FakeAuditLog AuditLog { get; }
+
+    public FakeTagSuggester Suggester { get; } = new();
+
+    public FakeTimeProvider Clock { get; } = new(Kickoff.AddDays(-1));
+
+    public VerdyTeamSettings VerdySettings { get; } = new(VerdyExternalId);
+
+    /// <summary>予定の試合（ID 10）。指定しなければ、ヴェルディのホームの試合。</summary>
+    public Match SeedScheduledMatch(TeamId? home = null, TeamId? away = null) =>
+        Matches.Seed(Match.Schedule(Season.Create("2026-27").ShouldSucceed(), KickoffTime.From(Kickoff), home ?? Verdy, away ?? Opponent)
+            .ShouldSucceed()
+            .WithId(MatchId.Value));
+
+    /// <summary>終わった試合（ID 10。スコアはホームから見た向き）。指定しなければ、ヴェルディのホームの試合。</summary>
+    public Match SeedFinishedMatch(int homeGoals, int awayGoals, TeamId? home = null, TeamId? away = null)
+    {
+        var match = SeedScheduledMatch(home, away);
+        match.RecordResult(Score.Create(homeGoals, awayGoals).ShouldSucceed()).ShouldSucceed();
+        return match;
+    }
+
+    /// <summary>時計を、キックオフから指定した秒数だけずらした時刻にする（負ならキックオフより前）。</summary>
+    public void SetClockToKickoff(int secondsFromKickoff) => Clock.SetUtcNow(Kickoff.AddSeconds(secondsFromKickoff));
+
+    /// <summary>保存の回数と監査ログを数え直す（テストの準備で保存したあと、確かめたい処理の前に呼ぶ）。</summary>
+    public Harness ResetSaveCount()
+    {
+        Database.ResetCounts();
+        AuditLog.Entries.Clear();
+        return this;
+    }
+
+    public SaveMyPrediction SaveMyPrediction() => new(Matches, Teams, Predictions, AuditLog, Database, VerdySettings, Clock);
+
+    public DeleteMyPrediction DeleteMyPrediction() => new(Matches, Predictions, AuditLog, Database, Clock);
+
+    public SaveMatchReview SaveMatchReview() =>
+        new(Matches, Teams, Players, Tags, Reviews, AuditLog, Database, VerdySettings, Clock);
+
+    public SuggestTags SuggestTags() => new(Suggester, Tags);
+}

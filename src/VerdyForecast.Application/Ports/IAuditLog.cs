@@ -8,7 +8,7 @@ public enum AuditTarget
     /// <summary>自分の予想</summary>
     MyPrediction,
 
-    /// <summary>試合後のレビュー（出場の記録、採点、MVP、タグ、メモ）</summary>
+    /// <summary>試合後のレビュー（出場の記録、採点、MVP、タグ、メモ、スタッツ）</summary>
     MatchReview,
 }
 
@@ -51,6 +51,9 @@ public enum AuditItem
 
     /// <summary>メモ（変わったことだけを残し、本文は入れない）</summary>
     Memo,
+
+    /// <summary>スタッツ（3-2 で追加。保存する値が変わらないよう、最後に足す）</summary>
+    Stats,
 }
 
 /// <summary>監査ログの1件。項目は列挙型なので、値やメモの本文は入らない。</summary>
