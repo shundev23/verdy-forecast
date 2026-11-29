@@ -18,7 +18,7 @@ public sealed record ModelVersion
         CoefficientsDataCutoff = coefficientsDataCutoff;
     }
 
-    /// <summary>バージョンの名前（例: v1-2026-27）。予想に記録する。</summary>
+    /// <summary>バージョンの名前（例: 2026-08-01-v1。あとで登録するものほど、序数の順で後になるように付ける。作業指示書 4-7）。予想に記録する。</summary>
     public Name Name { get; }
 
     public EloSettings Elo { get; }
@@ -35,5 +35,22 @@ public sealed record ModelVersion
         ArgumentNullException.ThrowIfNull(coefficients);
         ArgumentNullException.ThrowIfNull(coefficientsDataCutoff);
         return new ModelVersion(name, elo, coefficients, coefficientsDataCutoff);
+    }
+
+    /// <summary>
+    /// 試合の予想に使うバージョンを選ぶ（作業指示書 3-2）。係数の推定の締め切りがキックオフ以前のもののうち、締め切りがいちばん新しいもの。
+    /// 締め切りが同じなら、名前の順（序数の比較）で後のもの（名前は、あとで登録するものほど後になるように付ける。4-7）。
+    /// 締め切りがキックオフより後のものは使わない（その試合やあとの試合で係数を推定したかもしれず、データリーケージになる）。
+    /// 使えるものがなければ null。
+    /// </summary>
+    public static ModelVersion? SelectFor(KickoffTime kickoff, IEnumerable<ModelVersion> versions)
+    {
+        ArgumentNullException.ThrowIfNull(kickoff);
+        ArgumentNullException.ThrowIfNull(versions);
+        return versions
+            .Where(v => v.CoefficientsDataCutoff.Utc <= kickoff.Utc)
+            .OrderByDescending(v => v.CoefficientsDataCutoff.Utc)
+            .ThenByDescending(v => v.Name.Value, StringComparer.Ordinal)
+            .FirstOrDefault();
     }
 }

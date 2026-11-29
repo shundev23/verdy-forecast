@@ -1,4 +1,5 @@
 using ArchUnitNET.xUnitV3;
+using VerdyForecast.Application.Ports;
 using static ArchUnitNET.Fluent.ArchRuleDefinition;
 using static VerdyForecast.ArchitectureTests.ProjectArchitecture;
 
@@ -22,5 +23,27 @@ public class ModelInputTests
                 "VerdyForecast.Domain.Tags",
                 "VerdyForecast.Domain.Evaluation"))
             .Because("v1 のモデルは、自分の採点・タグ・メモ・予想と、答え合わせの結果を材料にしない（データリーケージの防止）")
+            .Check(Architecture);
+
+    [Fact]
+    public void ForecastAndRatingUseCases_DoNotUsePersonalRecordsOrEvaluation() =>
+        // 予想を作り直すユースケースと、レーティングを計算し直すユースケースも、自分の記録と答え合わせを読まない（3-2b-1）
+        Types().That().ResideInNamespaceOrBelow("VerdyForecast.Application.Forecasts")
+            .Or().ResideInNamespaceOrBelow("VerdyForecast.Application.Ratings")
+            .Should()
+            .NotDependOnAny(ReferencedTypesInNamespaces(
+                "VerdyForecast.Domain.Reviews",
+                "VerdyForecast.Domain.Predictions",
+                "VerdyForecast.Domain.Tags",
+                "VerdyForecast.Domain.Evaluation"))
+            .AndShould()
+            .NotDependOnAny(
+                typeof(IMyPredictionRepository),
+                typeof(IMatchReviewRepository),
+                typeof(ITagRepository),
+                typeof(ITagSuggester),
+                typeof(IEvaluationRepository),
+                typeof(IAuditLog))
+            .Because("モデルの予想とレーティングは、自分の採点・タグ・メモ・予想と、答え合わせの結果を材料にしない（データリーケージの防止）")
             .Check(Architecture);
 }

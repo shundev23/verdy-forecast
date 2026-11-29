@@ -63,6 +63,8 @@ public class NullArgumentTests
         ("ModelVersion.Create", "elo", () => ModelVersion.Create(Make.NameOf(), null!, Coefficients(), Make.KickoffAt())),
         ("ModelVersion.Create", "coefficients", () => ModelVersion.Create(Make.NameOf(), EloSettings.Default, null!, Make.KickoffAt())),
         ("ModelVersion.Create", "coefficientsDataCutoff", () => ModelVersion.Create(Make.NameOf(), EloSettings.Default, Coefficients(), null!)),
+        ("ModelVersion.SelectFor", "kickoff", () => ModelVersion.SelectFor(null!, [])),
+        ("ModelVersion.SelectFor", "versions", () => ModelVersion.SelectFor(Make.KickoffAt(), null!)),
         ("ScoreDistribution.FromExpectedGoals", "expectedGoals", () => ScoreDistribution.FromExpectedGoals(null!)),
 
         // 試合
@@ -90,6 +92,10 @@ public class NullArgumentTests
         ("MyPrediction.RecordModelRevealed", "clock", () => Prediction().RecordModelRevealed(null!)),
 
         // Elo
+        ("EloReplay.SeasonsOf", "schedule", () => EloReplay.SeasonsOf(null!)),
+        ("EloReplay.Run", "schedule", () => EloReplay.Run(null!, EloSettings.Default, Make.SeasonOf(), _beforeKickoff)),
+        ("EloReplay.Run", "elo", () => EloReplay.Run([Scheduled()], null!, Make.SeasonOf(), _beforeKickoff)),
+        ("EloReplay.Run", "throughSeason", () => EloReplay.Run([Scheduled()], EloSettings.Default, null!, _beforeKickoff)),
         ("Elo.HomeRatingChange", "score", () => Elo.HomeRatingChange(1500, 1500, null!, EloSettings.Default)),
         ("Elo.HomeRatingChange", "settings", () => Elo.HomeRatingChange(1500, 1500, Make.ScoreOf(1, 0), null!)),
         ("RatingTable.Create", "settings", () => RatingTable.Create(null!)),

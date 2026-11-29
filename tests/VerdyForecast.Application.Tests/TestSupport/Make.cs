@@ -1,9 +1,11 @@
 using VerdyForecast.Application.Reviews;
 using VerdyForecast.Application.Tests.Fakes;
 using VerdyForecast.Domain.Common;
+using VerdyForecast.Domain.Forecasting;
 using VerdyForecast.Domain.Matches;
 using VerdyForecast.Domain.Players;
 using VerdyForecast.Domain.Predictions;
+using VerdyForecast.Domain.Ratings;
 using VerdyForecast.Domain.Reviews;
 using VerdyForecast.Domain.Tags;
 
@@ -39,6 +41,18 @@ internal static class Make
         new(new PlayerId(playerId), minutes, goals, assists, yellowCards, sentOff, ownGoals);
 
     public static FinalRatingInput FinalOf(int playerId, decimal score) => new(new PlayerId(playerId), score);
+
+    /// <summary>モデルのバージョン（値は作り物）。Elo の設定と係数を指定しなければ、既定の Elo と、ホーム 0.3・アウェイ 0.1・傾き 0.12 の係数。</summary>
+    public static ModelVersion ModelVersionOf(
+        string name,
+        DateTimeOffset coefficientsDataCutoff,
+        EloSettings? elo = null,
+        GoalModelCoefficients? coefficients = null) =>
+        ModelVersion.Create(
+            NameOf(name),
+            elo ?? EloSettings.Default,
+            coefficients ?? GoalModelCoefficients.Create(0.3, 0.1, 0.12).ShouldSucceed(),
+            KickoffTime.From(coefficientsDataCutoff));
 
     public static TeamStatsInput TeamStatsOf(
         int? possessionPercent = null,
