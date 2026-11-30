@@ -14,8 +14,8 @@ public sealed record FetchAttempt(string Source, DateTimeOffset AttemptedAt, str
 /// （security.md の A10）。1回の取り込みで1件（取得元の実装のリトライの回数は入らない）。
 /// 「取れた」は、取得元から形式の正しいデータを受け取れたことで、取り込んだ変更を保存できたことではない
 /// （取り込みのあとの段階の失敗は、ユースケースの失敗と、ログとアラートで気づく。作業指示書 3-2c）。
-/// 失敗の有無（画面 S7「データの状況」）のメソッドは、そのユースケースを作るときに足す（3-2d）。同じタイマーの回で取得元を1回だけ呼ぶための
-/// 「最後に試した記録」のメソッドは 3-2c-2 で足す。S7 の「無料枠の使用状況」は、この記録ではなく、リトライも数える 4-3 の回数の記録から出す。
+/// 失敗の有無（画面 S7「データの状況」）のメソッドは、そのユースケースを作るときに足す（3-2d）。
+/// S7 の「無料枠の使用状況」は、この記録ではなく、リトライも数える 4-3 の回数の記録から出す。
 /// </summary>
 public interface IFetchLog
 {
@@ -25,6 +25,12 @@ public interface IFetchLog
     /// </summary>
     Task RecordAsync(FetchAttempt attempt, CancellationToken cancellationToken);
 
-    /// <summary>その取得元で、最後に取れた記録（一度も取れていなければ null）。</summary>
+    /// <summary>その取得元で、最後に取れた記録（一度も取れていなければ null）。足した順ではなく、試した日時で選ぶ。</summary>
     Task<FetchAttempt?> FindLastSuccessAsync(string source, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// その取得元で、試した日時がいちばん新しい記録（成否にかかわらず。一度も試していなければ null）。足した順ではなく、試した日時で選ぶ。
+    /// 試合後の処理で、同じタイマーの回のメッセージが取得元を1回だけ呼ぶために使う（作業指示書 3-2c-2）。
+    /// </summary>
+    Task<FetchAttempt?> FindLastAttemptAsync(string source, CancellationToken cancellationToken);
 }

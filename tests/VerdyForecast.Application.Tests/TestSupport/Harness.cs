@@ -5,6 +5,7 @@ using VerdyForecast.Application.Forecasts;
 using VerdyForecast.Application.Home;
 using VerdyForecast.Application.MatchResults;
 using VerdyForecast.Application.Ports;
+using VerdyForecast.Application.PostMatch;
 using VerdyForecast.Application.Predictions;
 using VerdyForecast.Application.Ratings;
 using VerdyForecast.Application.Reviews;
@@ -35,6 +36,8 @@ internal sealed class Harness
         Source = new(Calls, Clock);
         RawData = new(Calls);
         FetchLog = new(Calls);
+        ProcessedMessages = new(Database);
+        Publisher = new(Database);
         Matches = new(Database);
         Teams = new(Database);
         Predictions = new(Database);
@@ -94,6 +97,10 @@ internal sealed class Harness
     public FakeRawDataStore RawData { get; }
 
     public FakeFetchLog FetchLog { get; }
+
+    public FakeProcessedMessageStore ProcessedMessages { get; }
+
+    public FakeEventPublisher Publisher { get; }
 
     /// <summary>予定の試合（ID 10）。指定しなければ、ヴェルディのホームの試合。</summary>
     public Match SeedScheduledMatch(TeamId? home = null, TeamId? away = null) =>
@@ -163,4 +170,20 @@ internal sealed class Harness
 
     public SyncSeason SyncSeason() =>
         new(ImportSeason(), RecalculateRatings(), UpdateForecast(), EvaluateMatches(), Teams, Database, VerdySettings);
+
+    public ProcessMatchEvent ProcessMatchEvent() =>
+        new(
+            ProcessedMessages,
+            Publisher,
+            Matches,
+            Teams,
+            FetchLog,
+            ImportSeason(),
+            RecalculateRatings(),
+            UpdateForecast(),
+            EvaluateMatches(),
+            Database,
+            SourceSettings,
+            VerdySettings,
+            Clock);
 }

@@ -22,15 +22,43 @@ internal sealed class FakeDatabase : IUnitOfWork
     /// </summary>
     public Action? OnSaving { get; set; }
 
+    /// <summary>保存のときに出す例外（保存の失敗を試すとき。null なら出さない）。出したら、保存の回数は増えない。</summary>
+    public Exception? SaveException { get; set; }
+
+    // 保存が終わったときと、失敗したときに知らせる先（処理済みのメッセージの記録を、保存したときだけ残すため）
+    private readonly List<Action> _onSaved = [];
+    private readonly List<Action> _onSaveFailed = [];
+
     public Task SaveChangesAsync(CancellationToken cancellationToken)
     {
-        OnSaving?.Invoke();
+        try
+        {
+            OnSaving?.Invoke();
+            if (SaveException is not null)
+            {
+                throw SaveException;
+            }
+        }
+        catch
+        {
+            _onSaveFailed.ForEach(notify => notify());
+            throw;
+        }
+
         SaveCount++;
         UnsavedChanges = 0;
+        _onSaved.ForEach(notify => notify());
         return Task.CompletedTask;
     }
 
     internal void RecordChange() => UnsavedChanges++;
+
+    /// <summary>保存が終わったときと、失敗したときに知らせてもらう（保存と一緒に記録するフェイク用）。</summary>
+    internal void WhenSaved(Action saved, Action failed)
+    {
+        _onSaved.Add(saved);
+        _onSaveFailed.Add(failed);
+    }
 
     /// <summary>数え直す（テストの準備で保存したあと、確かめたい処理の前に呼ぶ）。</summary>
     internal void ResetCounts()
