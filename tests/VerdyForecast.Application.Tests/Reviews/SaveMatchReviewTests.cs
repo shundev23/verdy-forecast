@@ -115,6 +115,19 @@ public class SaveMatchReviewTests
     }
 
     [Fact]
+    public async Task Execute_InactivePlayer_CanBeRecorded()
+    {
+        // 退団した選手（在籍中でない）も、過去の試合の出場の記録に入れられる（名簿から消さないのは、このため。画面 S3 の選択肢も同じ。3-2d）
+        var harness = HarnessWithFinishedMatch();
+        harness.Players.Items.Single(p => p.Id == _player3).Deactivate();
+
+        var result = await harness.SaveMatchReview().ExecuteAsync(Command(appearances: [Make.AppearanceOf(3)], finals: [Make.FinalOf(3, 6.5m)]), Ct);
+
+        result.ShouldSucceed().ShouldBe(SaveKind.Created);
+        harness.Reviews.Items.Single().Ratings.ShouldHaveSingleItem().ShouldBe(new PlayerRating(_player3, Make.RatingOf(6.5m), Make.RatingOf(6.5m)));
+    }
+
+    [Fact]
     public async Task Execute_PlayerUnder15Minutes_HasNoReferenceScoreButCanBeRated()
     {
         var harness = HarnessWithFinishedMatch();

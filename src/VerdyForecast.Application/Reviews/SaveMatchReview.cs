@@ -160,7 +160,8 @@ public sealed class SaveMatchReview(
         return Result.Success(new ValidInput(appearances, finals, command.ManualMvp, command.Tags, command.Memo, stats.Value));
     }
 
-    // マスタにあるタグだけ。使用中でないタグは、すでに付いているものだけ残せる（過去のレビューを保存し直せるように）
+    // マスタにあるタグだけ。使用中でないタグは、すでに付いているものだけ残せる（過去のレビューを保存し直せるように）。
+    // 付けられるかの決まりは、画面 S3 の取得の選択肢と同じ（Domain の ReviewTagRule）
     private static DomainError? ValidateTags(IReadOnlyList<ReviewTagInput> inputs, IReadOnlyList<Tag> masterTags, MatchReview? existing)
     {
         var seen = new HashSet<TagId>();
@@ -177,8 +178,7 @@ public sealed class SaveMatchReview(
                 return ApplicationErrors.TagNotFound;
             }
 
-            var alreadyTagged = existing is not null && existing.Tags.Any(t => t.TagId == input.TagId);
-            if (!tag.IsActive && !alreadyTagged)
+            if (!ReviewTagRule.CanAttach(tag, existing))
             {
                 return ApplicationErrors.TagInactive;
             }

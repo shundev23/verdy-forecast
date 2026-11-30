@@ -150,7 +150,7 @@
 
 <header>
   <h1>verdy-forecast 全体図</h1>
-  <p class="meta">最終更新: 2026-11-30（作業指示書 3-2c-2 が終わった時点）</p>
+  <p class="meta">最終更新: 2026-11-30（作業指示書 3-2d-1 が終わった時点）</p>
   <p>東京ヴェルディの次の試合について、勝ち・引き分け・負けの確率と予想スコアを出す個人用の Web アプリ。開発のステップが終わるたびに、この図を更新する。</p>
 </header>
 
@@ -176,7 +176,7 @@
           <td>—</td>
         </tr>
         <tr><td>2</td><td>ドメイン（ルールと計算）</td><td><span class="chip done">2-1 済</span><span class="chip done">2-2 済</span><span class="chip done">2-3 済</span><span class="chip done">2-4 済</span><span class="chip done">2-5 済</span><span class="chip done">2-6 済</span><span class="chip done">2-7 済</span><span class="chip done">2-8 済</span><span class="chip done">完了確認 済（記録あり。合否は自分が判断）</span></td><td>D4〜D8 は決定済み（作業指示書 5.1）</td></tr>
-        <tr><td>3</td><td>アプリケーション（ユースケース）</td><td><span class="chip done">3-1 済</span><span class="chip done">3-2a 済</span><span class="chip done">3-2b-1 済</span><span class="chip done">3-2b-2 済</span><span class="chip done">3-2b-3 済</span><span class="chip done">3-2c-1 済</span><span class="chip done">3-2c-2 済</span><span class="chip doing">3-2d 次</span><span class="chip">3-3</span></td><td>D9 は決定済み（作業指示書 5.1）、D10</td></tr>
+        <tr><td>3</td><td>アプリケーション（ユースケース）</td><td><span class="chip done">3-1 済</span><span class="chip done">3-2a 済</span><span class="chip done">3-2b-1 済</span><span class="chip done">3-2b-2 済</span><span class="chip done">3-2b-3 済</span><span class="chip done">3-2c-1 済</span><span class="chip done">3-2c-2 済</span><span class="chip done">3-2d-1 済</span><span class="chip doing">3-2d-2 次</span><span class="chip">3-2e</span><span class="chip">3-3</span></td><td>D9 は決定済み（作業指示書 5.1）、D10</td></tr>
         <tr><td>4</td><td>インフラストラクチャ（SQL、Blob、API-Football、AI Language）</td><td><span class="chip">未着手</span></td><td>—</td></tr>
         <tr><td>5</td><td>API（BFF とエンドポイント）</td><td><span class="chip">未着手</span></td><td>D11</td></tr>
         <tr><td>6</td><td>画面</td><td><span class="chip">未着手</span></td><td>D12、D13</td></tr>
@@ -255,11 +255,11 @@
       <!-- テスト -->
       <rect class="box done" x="640" y="40" width="300" height="42" rx="8"/>
       <text class="t start" x="656" y="58">Domain.Tests</text>
-      <text class="s start" x="656" y="74">→ Domain（テスト871件）</text>
+      <text class="s start" x="656" y="74">→ Domain（テスト879件）</text>
 
       <rect class="box done" x="640" y="90" width="300" height="42" rx="8"/>
       <text class="t start" x="656" y="108">Application.Tests</text>
-      <text class="s start" x="656" y="124">→ Application（テスト321件・手書きのフェイク）</text>
+      <text class="s start" x="656" y="124">→ Application（テスト350件・手書きのフェイク）</text>
 
       <rect class="box done" x="640" y="140" width="300" height="42" rx="8"/>
       <text class="t start" x="656" y="158">Infrastructure.IntegrationTests</text>
@@ -275,7 +275,7 @@
 
       <rect class="box done" x="640" y="290" width="300" height="42" rx="8"/>
       <text class="t start" x="656" y="308">ArchitectureTests</text>
-      <text class="s start" x="656" y="324">→ src の5つ全部（依存ルールなど・38件）</text>
+      <text class="s start" x="656" y="324">→ src の5つ全部（依存ルールなど・42件）</text>
 
       <rect class="box plan" x="640" y="340" width="300" height="42" rx="8"/>
       <text class="t start" x="656" y="358">e2e</text>
@@ -283,8 +283,8 @@
     </svg>
     <figcaption>
       矢印は「参照する」向き。Api と Functions が Infrastructure を使ってよいのは、<code>Program.cs</code> での DI の登録だけ。
-      依存ルールは ArchitectureTests で自動チェックしている（層の向き、Program 以外からの Infrastructure の利用、外部ライブラリ、現在時刻の直接の読み取り、モデルの計算と、予想・レーティングのユースケースが、自分の記録と答え合わせを参照しないこと、画面 S1・S2・S4 の取得が、取得ごとに使ってよいと決めた型（モデルの予想と、書き込みのポートやユースケースを含まない）だけに依存すること）。あわせて、ポートのきまり、エラーの Code が層をまたいでも重ならないこと、キューのメッセージに ID・種類・日時しか入らないこと、メッセージを送るポートと処理済みの記録のポートを使うのは Application の中では PostMatch だけであること、監査ログに値やメモの本文を入れられないことも確かめている。名前の先頭の <code>VerdyForecast.</code> は省略している。
-      Domain には Phase 2 のルールと計算（3-2 で、Elo の計算し直しの手順、バージョンの選び方と「参考値」の判定、見せる予想の選び方、モデルの予想を見せたときの予想の写し、答え合わせの組み立てと成績のまとめ、Elo の慣らしのシーズンの判定、試合結果の取り込みの決まりと、始まってから中断した試合の印を追加）、Application にはポート（3-1）と、自分の予想・試合後のレビュー・戦術タグの候補（3-2a）、予想の作り直しとレーティングの計算し直し（3-2b-1）、画面 S1・S2 の取得とモデルの予想を見る操作（3-2b-2）、答え合わせと成績のまとめ（3-2b-3）、試合結果の取り込みとシーズンを取り込んで計算し直す入口（3-2c-1）、試合後の処理のメッセージの処理（3-2c-2）のユースケースがある（中身は下の表）。ほかの src のプロジェクトはまだ空。
+      依存ルールは ArchitectureTests で自動チェックしている（層の向き、Program 以外からの Infrastructure の利用、外部ライブラリ、現在時刻の直接の読み取り、モデルの計算と、予想・レーティングのユースケースが、自分の記録と答え合わせを参照しないこと、画面 S1・S2・S3・S4・S6 の取得が、取得ごとに使ってよいと決めた型（モデルの予想と、書き込みのポートやユースケースを含まない）だけに依存すること、どの取得も使ってよい Application.Common が、Domain の Common・Matches・Teams と ITeamRepository、ExternalId だけに依存すること）。あわせて、ポートのきまり、エラーの Code が層をまたいでも重ならないこと、キューのメッセージに ID・種類・日時しか入らないこと、メッセージを送るポートと処理済みの記録のポートを使うのは Application の中では PostMatch だけであること、監査ログに値やメモの本文を入れられないことも確かめている。名前の先頭の <code>VerdyForecast.</code> は省略している。
+      Domain には Phase 2 のルールと計算（3-2 で、Elo の計算し直しの手順、バージョンの選び方と「参考値」の判定、見せる予想の選び方、モデルの予想を見せたときの予想の写し、答え合わせの組み立てと成績のまとめ、Elo の慣らしのシーズンの判定、試合結果の取り込みの決まりと、始まってから中断した試合の印、レビューに付けられるタグの決まりを追加）、Application にはポート（3-1）と、自分の予想・試合後のレビュー・戦術タグの候補（3-2a）、予想の作り直しとレーティングの計算し直し（3-2b-1）、画面 S1・S2 の取得とモデルの予想を見る操作（3-2b-2）、答え合わせと成績のまとめ（3-2b-3）、試合結果の取り込みとシーズンを取り込んで計算し直す入口（3-2c-1）、試合後の処理のメッセージの処理（3-2c-2）、画面 S3・S6 の取得（3-2d-1）のユースケースがある（中身は下の表）。ほかの src のプロジェクトはまだ空。
       パッケージが入っているのは ArchitectureTests（xUnit v3、ArchUnitNET）と、Domain.Tests と Application.Tests（どちらも xUnit v3、Shouldly、Microsoft.Extensions.TimeProvider.Testing、カバレッジ用の coverlet.MTP）だけで、Domain と Application の本体は外部ライブラリを使わない。ユースケースのテストのポートは手書きのフェイクで、モックのライブラリは使わない。ほかのテストのパッケージは、そのプロジェクトで最初のテストを書くステップで入れる（MTP では、テストが0件だと失敗扱いになるため）。
       Domain のミューテーションテストは Stryker.NET（リポジトリ専用のツール）で、自分の PC で動かす（CI では動かさない）。
     </figcaption>
@@ -303,7 +303,7 @@
         <tr><td><code>Teams</code></td><td>Team</td><td>チーム</td><td>2-2</td></tr>
         <tr><td><code>Players</code></td><td>Player、ShirtNumber、Position</td><td>選手名簿（背番号 1〜99、ポジション、在籍中かどうか）</td><td>2-2</td></tr>
         <tr><td><code>Predictions</code></td><td>MyPrediction、PredictionSnapshot、OutcomePercentages、PercentageConversion</td><td>自分の予想（3択、ヴェルディから見た予想スコア、任意の％）。3択とスコアの一致、％の条件（D8）を確かめる。キックオフ以降・延期中・終了後は、入れる・変える・消すを拒否する。評価に使う確率（％がなければ D8 のルール v1 で直した値）を、入れたときと変えたときに出どころと一緒に持つ。同じ内容で変えても、何も変えない（変更日時も）。モデルの予想を初めて見せた日時と、そのときの予想の写し（答え合わせの「見る前の予想」）を持つ。「見たあとに変えた」は写しと比べて決める（変えて元に戻したら、変えていない）。見せたあとは消せない（脅威モデルの T11）</td><td>2-2、2-3、3-2a、3-2b-2</td></tr>
-        <tr><td><code>Reviews</code></td><td>MatchReview、PlayerAppearance、PlayerRating、RatingScore、MvpSelection、ReviewTag、ReferenceScoreRule、MatchStats、TeamMatchStats</td><td>試合後のレビュー（出場の記録、採点 1.0〜10.0 の 0.5 刻み、MVP、タグ、メモ、スタッツ）。参考点は D6 のルール v1 でまとめて計算し直す（終わった試合だけ、15分未満は出さない、4.0〜9.0）。MVP は D7 の順で自動で決める（手で選んだ MVP は上書きしない。自動に戻すこともできる）。スタッツはヴェルディと相手の、ボール支配率、シュート、枠内シュート、コーナーキック、走行距離、スプリント（項目は仮。支配率は両方入れたら合計100%）</td><td>2-2、2-4、3-2a</td></tr>
+        <tr><td><code>Reviews</code></td><td>MatchReview、PlayerAppearance、PlayerRating、RatingScore、MvpSelection、ReviewTag、ReferenceScoreRule、ReviewTagRule、MatchStats、TeamMatchStats</td><td>試合後のレビュー（出場の記録、採点 1.0〜10.0 の 0.5 刻み、MVP、タグ、メモ、スタッツ）。参考点は D6 のルール v1 でまとめて計算し直す（終わった試合だけ、15分未満は出さない、4.0〜9.0）。MVP は D7 の順で自動で決める（手で選んだ MVP は上書きしない。自動に戻すこともできる）。スタッツはヴェルディと相手の、ボール支配率、シュート、枠内シュート、コーナーキック、走行距離、スプリント（項目は仮。支配率は両方入れたら合計100%）。レビューに付けられるタグは、使用中のタグと、そのレビューにもう付いているタグ（ReviewTagRule。画面 S3 の選択肢と保存で同じ決まり）</td><td>2-2、2-4、3-2a、3-2d-1</td></tr>
         <tr><td><code>Tags</code></td><td>Tag、TagKind、TagKeywords</td><td>戦術タグのマスタ（良い点・悪い点、キーワード、使用中かどうか）。AI が出した語句に、名前かキーワードが含まれる使用中のタグを候補にする（D9。全角と半角、大文字と小文字の違いは無視する）</td><td>2-2、3-2a</td></tr>
         <tr><td><code>Ratings</code></td><td>Elo、EloSettings、RatingTable、RatingChange、EloReplay</td><td>Elo レーティング（D4）。期待勝ち点（ホームの補正はここだけ）、得点差の補正、増減は2チームで同じ量の逆向き。シーズンの始めに平均へ引き戻し、昇格チームは下位3チームの平均。試合はキックオフの順にしか反映できない。試合ごとの前後の値を返す（TeamRatings に保存する材料）。日程と結果から最初から計算し直す手順（シーズンの順番は最初の試合の日時の順）は EloReplay にまとめて、モデルの予想とレーティングの計算し直しで共用する。EloReplay は、実際に計算を始めたシーズン（結果を1つ以上反映した、いちばん古いシーズン）も返す</td><td>2-5、3-2b-1、3-2b-3</td></tr>
         <tr><td><code>Forecasting</code></td><td>MatchForecaster、Forecast、ModelVersion、GoalModelCoefficients、ExpectedGoals、ScoreDistribution、MatchOutcomeProbabilities、TeamOutcomeProbabilities、GoalModelFitter、GoalObservation</td><td>モデルの予想を作る（2-8）。材料は、キックオフの3時間前までに始まった終わった試合だけで、Elo を最初から計算し直す。材料に使ったデータの時点（作った日時とキックオフの3時間前の早いほう）は必ずキックオフより前。期待得点（D5 の式、5以下）、スコアの分布（各チーム0〜10点のポアソン分布、合計1に割り戻す）、勝ち・分け・負けの確率（分布を足し合わせる）、予想スコアの上位。係数は最尤法（ニュートン法）で推定し、30試合未満やデータの締め切り以降の試合が混ざっているときは失敗する。予想に使うバージョンは、係数の推定の締め切りがキックオフ以前で、いちばん新しいもの（ModelVersion.SelectFor）。バージョンは「参考値」の判定（過去のシーズンの検証で、2つのベースラインに勝てたか）も持つ。見せる予想と答え合わせに使う予想は、作った日時が今のキックオフより前の、いちばん新しいもの（Forecast.LatestBefore）。予想には、Elo の計算を始めたシーズンを記録し、そのシーズンの試合の予想は Elo の慣らしのシーズンの予想とする（D4。答え合わせでモデルの評価に使わない）</td><td>2-6、2-8、3-2b-1、3-2b-2、3-2b-3</td></tr>
@@ -321,7 +321,7 @@
       </thead>
       <tbody>
         <tr><td><code>IMatchRepository</code>、<code>ITeamRepository</code></td><td>試合とチームの保存と取得。取得元での ID（ExternalId）と一緒に持ち、取得元ごとに別の ID を足せる</td><td>EF Core（4-1）</td></tr>
-        <tr><td><code>IPlayerRepository</code>、<code>ITagRepository</code></td><td>選手名簿と、戦術タグのマスタの取得（登録と変更は、画面 S6 のユースケースを作るときに足す）</td><td>EF Core（4-1）</td></tr>
+        <tr><td><code>IPlayerRepository</code>、<code>ITagRepository</code></td><td>選手名簿と、戦術タグのマスタの取得（登録と変更は、3-2e で画面 S6 のユースケースを作るときに足す）</td><td>EF Core（4-1）</td></tr>
         <tr><td><code>IMyPredictionRepository</code>、<code>IMatchReviewRepository</code></td><td>自分の予想と、試合後のレビュー（どちらも1試合に1つ）</td><td>EF Core（4-1）</td></tr>
         <tr><td><code>IForecastRepository</code>、<code>IModelVersionRepository</code></td><td>モデルの予想と、モデルのバージョン</td><td>EF Core（4-1）</td></tr>
         <tr><td><code>ITeamRatingRepository</code>、<code>IEvaluationRepository</code></td><td>試合ごとのレーティングの変化と、答え合わせの結果（計算し直したら置き換える。答え合わせの1行と対象は Domain の型）</td><td>EF Core（4-1）</td></tr>
@@ -349,12 +349,14 @@
         <tr><td><code>Evaluation</code></td><td>EvaluateMatches、GetEvaluationSummary</td><td>答え合わせ（試合後の処理の段階）: 入力を取らず、毎回、終わったヴェルディの試合をすべて答え合わせし直し、保存した結果と試合と対象の組で比べて、変わった試合だけ置き換える（対象でなくなった試合の結果は消す）。どの行を作るかは Domain が決める。画面 S4 の成績のまとめ: シーズンごとに、終わった試合の数と比べた試合の数、比べる相手がそろった試合だけの成績を出す（比べた試合がなければ「まだない」）。読むだけで、モデルの予想は読まない（ScreenReadTests で確かめる）</td><td>3-2b-3</td></tr>
         <tr><td><code>Home</code></td><td>GetNextMatch</td><td>画面 S1 に、ヴェルディの次の試合を出す（相手、日時、ホームかアウェイか、予想を入れられるか（始まってから中断して日時を決め直した試合は、次の試合でもロックしたまま。3-2c-1）、自分の予想の要約、両チームの直近5試合（シーズンをまたぐので、日時とシーズンつき）、相手との対戦成績）。読むだけで書き込まず、モデルの出力（予想、Elo、期待得点）は読まない（ArchitectureTests の ScreenReadTests で確かめる）</td><td>3-2b-2、3-2c-1</td></tr>
         <tr><td><code>Reviews</code></td><td>SaveMatchReview</td><td>試合後のレビューを保存する（画面 S3）。毎回全体を受け取り、入っていない出場の記録・最終点・タグは消す（メモとスタッツも、空なら消す）。保存のたびに参考点と自動の MVP を計算し直す。マスタにないタグと、新しく付ける使用中でないタグは拒否する</td><td>3-2a</td></tr>
+        <tr><td><code>Reviews</code></td><td>GetMatchReview</td><td>画面 S3 に、試合（ヴェルディから見たスコア、今レビューを入れられるか、始まってから中断した印）と、保存してあるレビューの値すべて（保存で送る値は全部。選手とタグの名前、参考点も）と、入れられる選手（名簿の全員。退団した選手も、過去の試合のために選べる）と、付けられるタグ（使用中のものと、そのレビューにもう付いているもの）を出す。読むだけで書き込まず、モデルの出力もタグの候補（AI）も使わない（ScreenReadTests）。参考点は保存したときの値を返す。取得した値のまま保存し直すと「変わらない」になることをテストで確かめた</td><td>3-2d-1</td></tr>
+        <tr><td><code>Masters</code></td><td>GetMasters</td><td>画面 S6 に、選手名簿の全員（背番号の順、在籍中かどうか）と、戦術タグのすべて（種類の順、同じ種類なら作った順、キーワード、使用中かどうか）を出す。読むだけで、失敗しない。登録と変更は 3-2e</td><td>3-2d-1</td></tr>
         <tr><td><code>Tags</code></td><td>SuggestTags</td><td>メモから戦術タグの候補を出す。AI の語句は信用せず、マスタにある使用中のタグだけを返す（T20）。メモが空なら AI を呼ばず、AI が使えないときは候補なしで返す</td><td>3-2a</td></tr>
         <tr><td><code>Forecasts</code></td><td>UpdateForecast</td><td>ヴェルディの次の試合（予定の状態で、キックオフが今より後のいちばん早い試合）の、モデルの予想を作り直す。バージョンは締め切りがキックオフ以前のもの。材料が前の予想と同じなら足さない（Elo の計算を始めたシーズンも比べる。3-2b-3）。キックオフのあとに作った予想は足さない。「モデルの予想を見る」操作も、予想がまだないときに、次の試合だと確かめた試合を渡して呼ぶ</td><td>3-2b-1、3-2b-2、3-2b-3</td></tr>
         <tr><td><code>Ratings</code></td><td>RecalculateRatings</td><td>モデルのバージョンごとに、Elo を最初から計算し直して TeamRatings を置き換える（予想と同じ手順）。全部を計算してから置き換えるので、失敗したときは何も変えない。記録が同じバージョンは置き換えない</td><td>3-2b-1</td></tr>
         <tr><td><code>MatchResults</code></td><td>ImportSeason、SyncSeason</td><td>試合結果の取り込み: シーズンを指定して、受け取る → 原本を保存する → 形式を確かめる → 取り込むの順に進める。取得を試した記録は、例外で止まっても残す。取得元から取れないときは失敗にせず「取り込まなかった」で返す。試合は1つずつ、変える前に値を全部確かめ、取り込めない試合と、取り込み済みの値との食い違いは、変えずに結果に入れる。シーズンを取り込んで、レーティング・予想・答え合わせまでを1回で保存する入口（本番を始めたとき、新しいシーズン、過去のシーズン、日程の変更に使う。ヴェルディのチームがないときは、予想と答え合わせを呼ばない。どれかの段階が失敗したら、DB の変更は保存しない（原本と、取得を試した記録は残る））</td><td>3-2c-1</td></tr>
         <tr><td><code>PostMatch</code></td><td>ProcessMatchEvent、MatchEventIds</td><td>試合後の処理のメッセージを1つの入口で処理する（7-3 は呼ぶだけ）。処理済みなら、保存せずに次のメッセージだけを同じ ID で送り直す。処理したら、処理済みの記録と段階の変更を1回で保存してから、次のメッセージを送る（次の ID は SHA-256 から作り、値をテストで固定）。MatchFinished: 取り込み済みで終わった試合なら取得元を呼ばない。同じタイマーの回にもう取得元を呼んでいたら、何もせずに次の回に任せる（取得を試した記録が残ったあとで失敗したメッセージのリトライも、ここで止まる）。取得元から取れなかったら、処理済みにも保存もしない。ResultImported はレーティングと予想、RatingsRecalculated は答え合わせ（ヴェルディのチームがまだないときは、予想と答え合わせを呼ばない）。結果にモデルの予想の中身は入れない（T11。依存ルールのテストで確かめる）</td><td>3-2c-2</td></tr>
-        <tr><td><code>Common</code></td><td>ApplicationErrors、SaveKind、VerdyTeamSettings、StageOutcome、MatchResultSourceSettings</td><td>Domain にないエラー（試合が見つからない、ヴェルディが未登録、重なった入力、取り込まなかった試合の理由など）、保存で何をしたか（入れた・変えた・何もしない）、ヴェルディのチームの見つけ方、試合結果の取得元の名前（取得元は1つだけ。3-2c-1）。試合後の処理の段階の結果（変えた・同じ・することがない）。段階になるユースケースは、保存しない StageAsync と、1回だけ保存する ExecuteAsync を持つ（3-2c で、いくつかの段階を1回の保存にまとめるため）</td><td>3-2a、3-2b-1、3-2c-1</td></tr>
+        <tr><td><code>Common</code></td><td>ApplicationErrors、SaveKind、VerdyTeamSettings、StageOutcome、MatchResultSourceSettings</td><td>Domain にないエラー（試合が見つからない、ヴェルディが未登録、重なった入力、取り込まなかった試合の理由など）、保存で何をしたか（入れた・変えた・何もしない）、ヴェルディのチームの見つけ方、試合結果の取得元の名前（取得元は1つだけ。3-2c-1）。試合後の処理の段階の結果（変えた・同じ・することがない）。段階になるユースケースは、保存しない StageAsync と、1回だけ保存する ExecuteAsync を持つ（3-2c で、いくつかの段階を1回の保存にまとめるため）。どの画面の取得も使ってよいので、Domain の Common・Matches・Teams と ITeamRepository、ExternalId だけに依存する（ScreenReadTests。3-2d-1）</td><td>3-2a、3-2b-1、3-2c-1、3-2d-1</td></tr>
       </tbody>
     </table>
   </div>
@@ -542,9 +544,9 @@
         <tr><td><code>docs/threat-model.md</code></td><td>脅威モデル（守るもの、入口と信頼の境界、STRIDE の脅威32件と対策・テスト、受け入れるリスク）</td><td><span class="chip done">作成済み</span><span class="chip">確認済み（版 1.0）</span></td></tr>
         <tr><td><code>docs/evaluation-records/</code></td><td>評価の記録（評価手順書の11章のテンプレート）</td><td><span class="chip done">Phase 2 の完了確認（2026-11-28）</span><span class="chip">リリース前は予定 9-4</span></td></tr>
         <tr><td><code>VerdyForecast.slnx</code></td><td>ソリューション（src と tests のフォルダ分け）</td><td><span class="chip done">作成済み</span></td></tr>
-        <tr><td><code>src/VerdyForecast.*</code>（5つ）</td><td>Domain、Application、Infrastructure、Api、Functions</td><td><span class="chip done">作成済み</span><span class="chip">Domain に Phase 2 のルールと計算、Application にポート（3-1）とユースケース（3-2a、3-2b-1、3-2b-2、3-2b-3、3-2c-1、3-2c-2）。ほかは空</span></td></tr>
+        <tr><td><code>src/VerdyForecast.*</code>（5つ）</td><td>Domain、Application、Infrastructure、Api、Functions</td><td><span class="chip done">作成済み</span><span class="chip">Domain に Phase 2 のルールと計算、Application にポート（3-1）とユースケース（3-2a、3-2b-1、3-2b-2、3-2b-3、3-2c-1、3-2c-2、3-2d-1）。ほかは空</span></td></tr>
         <tr><td><code>src/web/</code></td><td>React＋TypeScript（Vite）</td><td><span class="chip">予定 6-1</span></td></tr>
-        <tr><td><code>tests/VerdyForecast.*</code>（6つ）</td><td>.NET のテスト（単体、結合、依存ルール）</td><td><span class="chip done">作成済み</span><span class="chip">1230件（Domain 871、Application 321、依存ルールなど 38）</span></td></tr>
+        <tr><td><code>tests/VerdyForecast.*</code>（6つ）</td><td>.NET のテスト（単体、結合、依存ルール）</td><td><span class="chip done">作成済み</span><span class="chip">1271件（Domain 879、Application 350、依存ルールなど 42）</span></td></tr>
         <tr><td><code>tests/VerdyForecast.Domain.Tests/stryker-config.json</code></td><td>ミューテーションテスト（Stryker.NET）の設定。対象は Domain、MTP のランナー、並列数1、スコアが80%を下回ると失敗</td><td><span class="chip done">作成済み</span></td></tr>
         <tr><td><code>tests/e2e/</code></td><td>Playwright</td><td><span class="chip">予定 6-4</span></td></tr>
         <tr><td><code>Directory.Build.props</code></td><td>全プロジェクト共通の設定（.NET 10、警告をエラーに、コードスタイルをビルドで強制、ロックファイル、NuGetAudit）</td><td><span class="chip done">作成済み</span></td></tr>
@@ -574,6 +576,11 @@
         <tr><th>日付</th><th>ステップ</th><th>変わったこと</th></tr>
       </thead>
       <tbody>
+        <tr>
+          <td class="nowrap">2026-11-30</td>
+          <td class="nowrap">3-2d-1</td>
+          <td>画面 S3（試合後のレビュー）と S6（マスタ管理）の取得を追加（3-2d は2つに分け、画面 S6 の登録と変更の 3-2e を足したので、3-2 は9つの PR になった）。Application に、S3 の GetMatchReview（試合と、保存してあるレビューの値すべてと、入れられる選手と付けられるタグ。参考点は保存したときの値を返し、取得では計算し直さない。取得した値のまま保存し直すと「変わらない」になることをテストで確かめた）と、S6 の GetMasters（選手名簿とタグのすべて。タグは種類と作った順）を追加。Domain に、レビューに付けられるタグの決まり（ReviewTagRule）を足し、S3 の選択肢とレビューの保存で同じものを使うようにした。依存ルールのテスト（ScreenReadTests）に、S3 と S6 の取得と、どの取得も使ってよい Application.Common の「使ってよいもの」を足した。方針は、反証役のエージェント4体の指摘（30件）と、それを確かめた4体の結果から決め、3-2d-2 の分（S5 と S7 の取得、終了した試合では自分の予想がなくても見る操作でモデルの予想を見せること）も、まとめて決めた（終わった試合のモデルの予想は一覧に入れない、S7 には読むだけのポートを渡す、食い違いはログだけ）。コードのレビュー（反証役4体と、それを確かめた4体）の指摘22件のうち20件を反映（2件は確かめ役が否定。その代わりの提案は反映）: 取得で参考点を計算し直さないことのテストが、落ちようのない作りだったのを直した（保存したあとにスコアと背番号を変えてから読む）。最終点だけ・参考点だけの選手と、延期中・中断した試合のテストを足した。並び順のテストを、読み出しの順や名前の順と区別できるデータにした。SKILL.md の決まりに、終了した試合の例外を足した。直した箇所と大事な箇所を元に戻すとテストが落ちることを、33通りの書き換えで確かめた。作業指示書（3-2d の方針で決めたこと、3-2e・4-1・4-3・5-5・6-3・7-2 への申し送り、6章の S5〜S7、D9、3-3・4-1・4-3・5-5・7-2 の行）、脅威モデル（T11、T15、T17、T18、T20）、評価手順書（F5、F10〜F12、月1回の確認）、スキル（SKILL.md、architecture.md、testing.md）を更新。</td>
+        </tr>
         <tr>
           <td class="nowrap">2026-11-30</td>
           <td class="nowrap">3-2c-2</td>

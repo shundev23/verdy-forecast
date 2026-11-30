@@ -3,6 +3,7 @@ using VerdyForecast.Application.Common;
 using VerdyForecast.Application.Evaluation;
 using VerdyForecast.Application.Forecasts;
 using VerdyForecast.Application.Home;
+using VerdyForecast.Application.Masters;
 using VerdyForecast.Application.MatchResults;
 using VerdyForecast.Application.Ports;
 using VerdyForecast.Application.PostMatch;
@@ -148,6 +149,10 @@ internal sealed class Harness
 
     public SaveMatchReview SaveMatchReview() =>
         new(Matches, Teams, Players, Tags, Reviews, AuditLog, Database, VerdySettings, Clock);
+
+    public GetMatchReview GetMatchReview() => new(Matches, Teams, Players, Tags, Reviews, VerdySettings);
+
+    public GetMasters GetMasters() => new(Players, Tags);
 
     public SuggestTags SuggestTags() => new(Suggester, Tags);
 
