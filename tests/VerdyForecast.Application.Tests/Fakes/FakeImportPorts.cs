@@ -125,6 +125,16 @@ internal sealed class FakeFetchLog(List<string> calls) : IFetchLog
         return Task.CompletedTask;
     }
 
-    public Task<FetchAttempt?> FindLastSuccessAsync(string source, CancellationToken cancellationToken) =>
-        Task.FromResult(Attempts.LastOrDefault(a => a.Source == source && a.ErrorCode is null));
+    // どちらも、足した順ではなく、試した日時でいちばん新しいもの（ポートの約束）
+    public Task<FetchAttempt?> FindLastSuccessAsync(string source, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult(Attempts.Where(a => a.Source == source && a.ErrorCode is null).MaxBy(a => a.AttemptedAt));
+    }
+
+    public Task<FetchAttempt?> FindLastAttemptAsync(string source, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult(Attempts.Where(a => a.Source == source).MaxBy(a => a.AttemptedAt));
+    }
 }

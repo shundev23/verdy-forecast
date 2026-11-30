@@ -34,7 +34,11 @@ internal sealed class FakeMatchRepository(FakeDatabase database) : IMatchReposit
         Task.FromResult(Items.SingleOrDefault(m => m.Id == id));
 
     public Task<Match?> FindByExternalIdAsync(ExternalId externalId, CancellationToken cancellationToken) =>
-        Task.FromResult(_externalIds.TryGetValue(externalId, out var id) ? Items.SingleOrDefault(m => m.Id == id) : null);
+        Task.FromResult(FindByExternalId(externalId));
+
+    /// <summary>取得元での ID で探す（テストで確かめるときに使う、待たずに返す版）。</summary>
+    public Match? FindByExternalId(ExternalId externalId) =>
+        _externalIds.TryGetValue(externalId, out var id) ? Items.SingleOrDefault(m => m.Id == id) : null;
 
     public Task<IReadOnlyList<Match>> ListAsync(CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<Match>>([.. Items]);
 
