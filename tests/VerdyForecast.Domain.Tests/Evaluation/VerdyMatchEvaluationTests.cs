@@ -136,6 +136,52 @@ public class VerdyMatchEvaluationTests
     }
 
     [Fact]
+    public void Evaluate_SuspendedMatch_HasNoRows()
+    {
+        // 始まってから中断して、日時を決め直してから終わった試合。自分の予想とモデルの予想があっても、どの行も作らない（3-2c）
+        var scenario = ForecastScenario.Create();
+        var forecast = ForecastAt(scenario, ForecastScenario.TargetKickoff.AddHours(-1));
+        var prediction = Predict(scenario.Target, ForecastScenario.TargetKickoff.AddDays(-1));
+        SuspendAndFinish(scenario.Target);
+
+        VerdyMatchEvaluation.Evaluate(scenario.Target, scenario.History, _verdy, [forecast], prediction).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void Evaluate_SuspendedMatchWithoutPrediction_HasNoRows()
+    {
+        // 自分の予想を入れていない中断した試合（答え合わせの段階は、予想がなければ null を渡す）
+        var scenario = ForecastScenario.Create();
+        var forecast = ForecastAt(scenario, ForecastScenario.TargetKickoff.AddHours(-1));
+        SuspendAndFinish(scenario.Target);
+
+        VerdyMatchEvaluation.Evaluate(scenario.Target, scenario.History, _verdy, [forecast], null).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void Evaluate_SuspendedMatch_ForecastOfAnotherMatch_Throws()
+    {
+        // 中断した試合でも、別の試合の予想が混ざっていたら、プログラムの誤りとして止める
+        var scenario = ForecastScenario.Create();
+        var forecast = ForecastAt(scenario, ForecastScenario.TargetKickoff.AddDays(-1));
+        var suspended = SuspendedFinishedMatchOf(scenario);
+
+        Should.Throw<ArgumentException>(() => VerdyMatchEvaluation.Evaluate(suspended, scenario.History, _verdy, [forecast], null))
+            .ParamName.ShouldBe("forecasts");
+    }
+
+    [Fact]
+    public void Evaluate_SuspendedMatch_PredictionOfAnotherMatch_Throws()
+    {
+        var scenario = ForecastScenario.Create();
+        var prediction = Predict(scenario.Target, ForecastScenario.TargetKickoff.AddDays(-1));
+        var suspended = SuspendedFinishedMatchOf(scenario);
+
+        Should.Throw<ArgumentException>(() => VerdyMatchEvaluation.Evaluate(suspended, scenario.History, _verdy, [], prediction))
+            .ParamName.ShouldBe("match");
+    }
+
+    [Fact]
     public void Evaluate_OldestSeasonMatch_HasNoLeagueFrequencyRow()
     {
         // 2024年の試合（ID 1）。前のシーズンがないので、リーグ平均の頻度は出せない
@@ -193,4 +239,27 @@ public class VerdyMatchEvaluationTests
 
     private static MyPrediction Predict(Match match, DateTimeOffset enteredAt) =>
         MyPrediction.Create(match, _verdy, TeamOutcome.Win, Make.TeamScoreOf(2, 1), null, new FakeTimeProvider(enteredAt)).ShouldSucceed();
+
+    // 中断して、1週間後に決め直してから、終わった
+    private static void SuspendAndFinish(Match match)
+    {
+        match.Suspend().ShouldSucceed();
+        match.Reschedule(KickoffTime.From(match.Kickoff.Utc.AddDays(7))).ShouldSucceed();
+        match.RecordResult(Make.ScoreOf(2, 1)).ShouldSucceed();
+    }
+
+    // 予想の試合（ID 13）とは別の、中断してから終わったヴェルディの試合（ID 50。2025年3月22日のチーム1 対 チーム2）
+    private static Match SuspendedFinishedMatchOf(ForecastScenario scenario)
+    {
+        var match = Match.Schedule(
+                Make.SeasonOf("2025"),
+                KickoffTime.From(ForecastScenario.TargetKickoff.AddDays(7)),
+                _verdy,
+                ForecastScenario.Team2)
+            .ShouldSucceed()
+            .WithId(50);
+        SuspendAndFinish(match);
+        scenario.History.Add(match);
+        return match;
+    }
 }

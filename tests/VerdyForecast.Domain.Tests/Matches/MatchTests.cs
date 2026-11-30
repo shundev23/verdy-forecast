@@ -21,6 +21,7 @@ public class MatchTests
         match.AwayTeamId.ShouldBe(_away);
         match.Status.ShouldBe(MatchStatus.Scheduled);
         match.Score.ShouldBeNull();
+        match.WasSuspended.ShouldBeFalse();
     }
 
     [Fact]
@@ -80,6 +81,61 @@ public class MatchTests
         match.Postpone().ShouldSucceed();
 
         match.Status.ShouldBe(MatchStatus.Postponed);
+        match.WasSuspended.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void Suspend_Scheduled_BecomesPostponedAndSuspended()
+    {
+        var match = Make.ScheduledMatch(_home, _away);
+
+        match.Suspend().ShouldSucceed();
+
+        match.Status.ShouldBe(MatchStatus.Postponed);
+        match.WasSuspended.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void Suspend_Postponed_BecomesSuspended()
+    {
+        var match = Make.ScheduledMatch(_home, _away);
+        match.Postpone().ShouldSucceed();
+
+        match.Suspend().ShouldSucceed();
+
+        match.Status.ShouldBe(MatchStatus.Postponed);
+        match.WasSuspended.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void Suspend_Finished_FailsAndKeepsState()
+    {
+        var match = Make.ScheduledMatch(_home, _away);
+        match.RecordResult(Make.ScoreOf(0, 0)).ShouldSucceed();
+
+        match.Suspend().ShouldFailWith(MatchErrors.AlreadyFinished);
+
+        match.Status.ShouldBe(MatchStatus.Finished);
+        match.WasSuspended.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void Reschedule_Suspended_IsScheduledButStaysSuspended()
+    {
+        // 中断の印は、日時を決め直しても、延期にし直しても、結果を記録しても外れない
+        var match = Make.ScheduledMatch(_home, _away);
+        match.Suspend().ShouldSucceed();
+
+        match.Reschedule(Make.KickoffAt(day: 30, hour: 10)).ShouldSucceed();
+        match.Status.ShouldBe(MatchStatus.Scheduled);
+        match.WasSuspended.ShouldBeTrue();
+
+        match.Postpone().ShouldSucceed();
+        match.WasSuspended.ShouldBeTrue();
+
+        match.Reschedule(Make.KickoffAt(day: 30, hour: 10)).ShouldSucceed();
+        match.RecordResult(Make.ScoreOf(1, 1)).ShouldSucceed();
+        match.WasSuspended.ShouldBeTrue();
     }
 
     [Fact]
@@ -144,6 +200,19 @@ public class MatchTests
 
         match.IsOpenForPredictions(new FakeTimeProvider(afterOriginalKickoff)).ShouldBeTrue();
         match.IsOpenForPredictions(new FakeTimeProvider(match.Kickoff.Utc)).ShouldBeFalse();
+    }
+
+    [Fact]
+    public void IsOpenForPredictions_SuspendedThenRescheduled_StaysClosedBeforeNewKickoff()
+    {
+        // 始まってから中断した試合は、日時を決め直しても、新しいキックオフの前に予想を変えられない（3-2c）
+        var match = Make.ScheduledMatch(_home, _away);
+        var afterOriginalKickoff = match.Kickoff.Utc.AddHours(1);
+        match.Suspend().ShouldSucceed();
+        match.Reschedule(Make.KickoffAt(day: 30, hour: 10)).ShouldSucceed();
+
+        match.IsOpenForPredictions(new FakeTimeProvider(afterOriginalKickoff)).ShouldBeFalse();
+        match.IsOpenForPredictions(new FakeTimeProvider(match.Kickoff.Utc.AddSeconds(-1))).ShouldBeFalse();
     }
 
     [Fact]

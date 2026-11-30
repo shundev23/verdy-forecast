@@ -86,6 +86,12 @@ public class NullArgumentTests
         ("Match.IsOpenForPredictions", "clock", () => Scheduled().IsOpenForPredictions(null!)),
         ("Match.Reschedule", "kickoff", () => Scheduled().Reschedule(null!)),
         ("Match.RecordResult", "score", () => Scheduled().RecordResult(null!)),
+        // 日時が決まっていない状態でも（試合を作る前に失敗を返す道でも）、null のシーズンは例外にする
+        ("MatchImport.Create", "season", () => MatchImport.Create(null!, _verdy, _opponent, SourceStateWithoutKickoff())),
+        ("MatchImport.Create", "source", () => MatchImport.Create(Make.SeasonOf(), _verdy, _opponent, null!)),
+        ("MatchImport.Apply", "match", () => MatchImport.Apply(null!, Make.SeasonOf(), _verdy, _opponent, SourceState())),
+        ("MatchImport.Apply", "season", () => MatchImport.Apply(Scheduled(), null!, _verdy, _opponent, SourceState())),
+        ("MatchImport.Apply", "source", () => MatchImport.Apply(Scheduled(), Make.SeasonOf(), _verdy, _opponent, null!)),
 
         // 選手
         ("Player.Register", "name", () => Player.Register(null!, Make.ShirtNumberOf(10), Position.Forward)),
@@ -166,6 +172,12 @@ public class NullArgumentTests
     private static Match Scheduled() => Make.ScheduledMatch(_verdy, _opponent);
 
     private static FakeTimeProvider Clock() => new(_beforeKickoff);
+
+    private static SourceMatchState SourceState() =>
+        SourceMatchState.Create(SourceMatchStatus.Scheduled, Make.KickoffAt(), null, _beforeKickoff).ShouldSucceed();
+
+    private static SourceMatchState SourceStateWithoutKickoff() =>
+        SourceMatchState.Create(SourceMatchStatus.Postponed, null, null, _beforeKickoff).ShouldSucceed();
 
     private static MyPrediction Prediction() =>
         MyPrediction.Create(Scheduled(), _verdy, TeamOutcome.Win, Make.TeamScoreOf(2, 1), null, Clock()).ShouldSucceed();

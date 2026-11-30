@@ -29,7 +29,36 @@ public class GetNextMatchTests
         view.VerdySide.ShouldBe(Side.Home);
         view.OpponentId.ShouldBe(Harness.Opponent);
         view.OpponentName.ShouldBe(Make.NameOf("相手のチーム"));
+        view.IsOpenForPredictions.ShouldBeTrue();
         view.MyPrediction.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task Execute_OneSecondBeforeKickoff_DecidesNextMatchAndLockAtSameInstant()
+    {
+        // 時計は読むたびに1秒進む。次の試合と、予想を入れられるかを、1回読んだ同じ時刻で決める
+        // （読み直すと、キックオフの瞬間に「次の試合なのにロック」と返してしまうため）
+        var harness = ScheduleScenario.Create();
+        harness.SetClockToKickoff(-1);
+        harness.Clock.AutoAdvanceAmount = TimeSpan.FromSeconds(1);
+
+        var view = (await harness.GetNextMatch().ExecuteAsync(Ct)).ShouldSucceed().ShouldNotBeNull();
+
+        (view.MatchId, view.IsOpenForPredictions).ShouldBe((ScheduleScenario.NextMatchId, true));
+    }
+
+    [Fact]
+    public async Task Execute_SuspendedAndRescheduledMatch_IsNextMatchButLocked()
+    {
+        // 始まってから中断して、日時を3日後に決め直した試合（ID 10）。ヴェルディの次の試合だが、予想はロックしたまま（3-2c）
+        var harness = ScheduleScenario.Create();
+        var match = harness.Matches.Items.Single(m => m.Id == ScheduleScenario.NextMatchId);
+        match.Suspend().ShouldSucceed();
+        match.Reschedule(KickoffTime.From(Harness.Kickoff.AddDays(3))).ShouldSucceed();
+
+        var view = (await harness.GetNextMatch().ExecuteAsync(Ct)).ShouldSucceed().ShouldNotBeNull();
+
+        (view.MatchId, view.Kickoff, view.IsOpenForPredictions).ShouldBe((ScheduleScenario.NextMatchId, Harness.Kickoff.AddDays(3), false));
     }
 
     [Theory]
