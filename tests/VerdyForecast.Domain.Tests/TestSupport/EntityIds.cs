@@ -1,5 +1,6 @@
 using VerdyForecast.Domain.Matches;
 using VerdyForecast.Domain.Players;
+using VerdyForecast.Domain.Tags;
 
 namespace VerdyForecast.Domain.Tests.TestSupport;
 
@@ -19,5 +20,11 @@ internal static class EntityIds
     {
         typeof(Player).GetProperty(nameof(Player.Id))!.SetValue(player, new PlayerId(id));
         return player;
+    }
+
+    public static Tag WithId(this Tag tag, int id)
+    {
+        typeof(Tag).GetProperty(nameof(Tag.Id))!.SetValue(tag, new TagId(id));
+        return tag;
     }
 }

@@ -3,7 +3,7 @@ using VerdyForecast.Domain.Tags;
 namespace VerdyForecast.Application.Ports;
 
 /// <summary>
-/// 戦術タグのマスタの取得（Tags）。マスタの登録と変更（画面 S6）のメソッドは、そのユースケースを作るときに足す。
+/// 戦術タグのマスタの取得（Tags）。マスタの登録と変更（画面 S6）のメソッドは、3-2e でそのユースケースを作るときに足す。
 /// </summary>
 public interface ITagRepository
 {

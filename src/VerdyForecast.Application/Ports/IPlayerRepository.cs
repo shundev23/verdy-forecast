@@ -3,7 +3,7 @@ using VerdyForecast.Domain.Players;
 namespace VerdyForecast.Application.Ports;
 
 /// <summary>
-/// ヴェルディの選手名簿の取得（Players）。名簿の登録と変更（画面 S6）のメソッドは、そのユースケースを作るときに足す。
+/// ヴェルディの選手名簿の取得（Players）。名簿の登録と変更（画面 S6）のメソッドは、3-2e でそのユースケースを作るときに足す。
 /// </summary>
 public interface IPlayerRepository
 {

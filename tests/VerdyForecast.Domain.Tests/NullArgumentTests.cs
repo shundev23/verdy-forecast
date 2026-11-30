@@ -134,6 +134,7 @@ public class NullArgumentTests
         ("MatchReview.ResetMvpToAutomatic", "roster", () => Review().ResetMvpToAutomatic(null!)),
         ("ReferenceScoreRule.CalculateV1", "appearance", () => ReferenceScoreRule.CalculateV1(null!, Position.Forward, Make.TeamScoreOf(1, 0))),
         ("ReferenceScoreRule.CalculateV1", "verdyScore", () => ReferenceScoreRule.CalculateV1(Make.AppearanceOf(_player), Position.Forward, null!)),
+        ("ReviewTagRule.CanAttach", "tag", () => ReviewTagRule.CanAttach(null!, Review())),
         ("MatchStats.Create", "verdy", () => MatchStats.Create(null!, TeamMatchStats.Empty)),
         ("MatchStats.Create", "opponent", () => MatchStats.Create(TeamMatchStats.Empty, null!)),
 
