@@ -17,7 +17,8 @@ public sealed class Forecast
         double homeRatingBefore,
         double awayRatingBefore,
         ExpectedGoals expectedGoals,
-        ScoreDistribution distribution)
+        ScoreDistribution distribution,
+        Season eloStartSeason)
     {
         MatchId = matchId;
         ModelVersionName = modelVersionName;
@@ -27,6 +28,7 @@ public sealed class Forecast
         AwayRatingBefore = awayRatingBefore;
         ExpectedGoals = expectedGoals;
         Distribution = distribution;
+        EloStartSeason = eloStartSeason;
         MostLikelyScore = distribution.MostLikely(1)[0].Score;
     }
 
@@ -60,6 +62,27 @@ public sealed class Forecast
 
     /// <summary>いちばん確率の高いスコア（答え合わせでの、モデルの予想スコア）。</summary>
     public Score MostLikelyScore { get; }
+
+    /// <summary>
+    /// 予想を作ったときに、Elo の計算を実際に始めたシーズン（結果を1つ以上反映した、いちばん古いシーズン。<see cref="Ratings.EloReplayResult.StartSeason"/>）。
+    /// 作ったときに記録して、あとで古いシーズンを取り込んでも変えない（作業指示書の 3-2b-2 の方針と 3-2b-3 で決めたこと）。
+    /// </summary>
+    public Season EloStartSeason { get; }
+
+    /// <summary>
+    /// Elo の慣らしのシーズン（作業指示書 D4）の予想か。Elo の計算を始めたシーズンの試合の予想は、Elo を 1500 から始めたばかりなので、
+    /// 答え合わせでモデルの評価に使わない。match は、この予想の試合（違う試合なら、プログラムの誤りとして例外）。
+    /// </summary>
+    public bool IsBurnInFor(Match match)
+    {
+        ArgumentNullException.ThrowIfNull(match);
+        if (match.Id != MatchId)
+        {
+            throw new ArgumentException("この予想とは別の試合です。", nameof(match));
+        }
+
+        return match.Season == EloStartSeason;
+    }
 
     /// <summary>
     /// 画面に見せる予想と、答え合わせに使う予想を選ぶ（作業指示書の 3-2b-2 の方針で決めたこと）。その試合の予想のうち、

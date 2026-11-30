@@ -45,6 +45,9 @@ public sealed record VerdyScoreProbability(TeamScore Score, double Probability);
 /// <param name="IsReferenceOnly">
 /// 「参考値」か。予想に使ったバージョンが、過去のシーズンの検証で2つのベースラインに勝てなかったときに true（評価手順書 9.2。画面は 6-3）。
 /// </param>
+/// <param name="IsBurnIn">
+/// Elo の慣らしのシーズンの予想か（Elo を 1500 から始めたばかりで、答え合わせでモデルの評価に使わない。作業指示書 D4。画面での見せ方は 6-3）。
+/// </param>
 /// <param name="CreatedAt">予想を作った日時（UTC）。</param>
 /// <param name="DataAsOf">材料に使ったデータの時点（UTC）。</param>
 /// <param name="ModelRevealedAt">モデルの予想を初めて見せた日時（UTC。2回目以降も、初めての日時のまま）。</param>
@@ -56,6 +59,7 @@ public sealed record RevealedForecast(
     IReadOnlyList<VerdyScoreProbability> TopScores,
     Name ModelVersionName,
     bool IsReferenceOnly,
+    bool IsBurnIn,
     DateTimeOffset CreatedAt,
     DateTimeOffset DataAsOf,
     DateTimeOffset ModelRevealedAt);
@@ -141,6 +145,7 @@ public sealed class RevealModelForecast(
         // （最初のものが、答え合わせでのモデルの予想スコアと同じになるように）
         List<VerdyScoreProbability> topScores = [.. forecast.Distribution.MostLikely(TopScoreCount)
             .Select(s => new VerdyScoreProbability(s.Score.ToTeamScore(verdySide.Value), s.Probability))];
+        var isBurnIn = forecast.IsBurnInFor(match);
 
         var firstReveal = prediction.ModelRevealedAt is null;
         prediction.RecordModelRevealed(clock);
@@ -158,6 +163,7 @@ public sealed class RevealModelForecast(
                 topScores,
                 forecast.ModelVersionName,
                 IsReferenceOnly: !version.BeatsBaselines,
+                isBurnIn,
                 forecast.CreatedAt,
                 forecast.DataAsOf,
                 prediction.ModelRevealedAt!.Value),

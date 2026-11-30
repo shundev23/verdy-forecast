@@ -35,7 +35,8 @@ public class ModelInputTests
                 "VerdyForecast.Domain.Reviews",
                 "VerdyForecast.Domain.Predictions",
                 "VerdyForecast.Domain.Tags",
-                "VerdyForecast.Domain.Evaluation"))
+                "VerdyForecast.Domain.Evaluation",
+                "VerdyForecast.Application.Evaluation"))
             .AndShould()
             .NotDependOnAny(
                 typeof(IMyPredictionRepository),

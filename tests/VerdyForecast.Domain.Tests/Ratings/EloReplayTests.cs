@@ -212,4 +212,50 @@ public class EloReplayTests
         replay.Ratings.Values.ShouldAllBe(rating => rating == Elo.InitialRating);
         replay.Ratings.Keys.ShouldBe(new TeamId[] { Team1, Team2 }, ignoreOrder: true);
     }
+
+    // ---- 実際に計算を始めたシーズン（Elo の慣らしのシーズンの判定。3-2b-3） ----
+
+    [Fact]
+    public void Run_OldestSeasonHasResults_StartSeasonIsOldestSeason()
+    {
+        var replay = EloReplay.Run(ForecastScenario.Create().History, EloSettings.Default, Make.SeasonOf("2025"), _afterAll).ShouldSucceed();
+
+        replay.StartSeason.ShouldBe(Make.SeasonOf("2024"));
+    }
+
+    [Fact]
+    public void Run_OldestSeasonHasOnlyScheduledMatches_StartSeasonIsFirstSeasonWithResults()
+    {
+        // 日程だけの 2023年は、全チームが 1500 のまま引き継がれるので、計算を始めたことにならない
+        var scenario = ForecastScenario.Create();
+        scenario.AddScheduled("2023", new(2023, 3, 4, 5, 0, 0, TimeSpan.Zero), Team1, Team2);
+
+        var replay = EloReplay.Run(scenario.History, EloSettings.Default, Make.SeasonOf("2025"), _afterAll).ShouldSucceed();
+
+        replay.StartSeason.ShouldBe(Make.SeasonOf("2024"));
+    }
+
+    [Fact]
+    public void Run_NoResultApplied_StartSeasonIsThroughSeason()
+    {
+        // 2024年の試合がどれも材料の時点より後なので、何も反映しない。計算を始めたのは、最後に始めた 2025年
+        var replay = EloReplay.Run(
+            ForecastScenario.Create().History,
+            EloSettings.Default,
+            Make.SeasonOf("2025"),
+            new DateTimeOffset(2024, 3, 1, 0, 0, 0, TimeSpan.Zero)).ShouldSucceed();
+
+        replay.Changes.ShouldBeEmpty();
+        replay.StartSeason.ShouldBe(Make.SeasonOf("2025"));
+    }
+
+    [Fact]
+    public void Run_OnlyThroughSeasonHasResults_StartSeasonIsThroughSeason()
+    {
+        // 2025年の試合だけで計算する（2024年がない日程）
+        var history = ForecastScenario.Create().History.Where(m => m.Season == Make.SeasonOf("2025")).ToList();
+
+        EloReplay.Run(history, EloSettings.Default, Make.SeasonOf("2025"), _afterAll).ShouldSucceed()
+            .StartSeason.ShouldBe(Make.SeasonOf("2025"));
+    }
 }

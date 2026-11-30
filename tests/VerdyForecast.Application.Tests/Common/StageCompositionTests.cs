@@ -26,4 +26,23 @@ public class StageCompositionTests
         harness.Database.SaveCount.ShouldBe(1);
         harness.Database.UnsavedChanges.ShouldBe(0);
     }
+
+    [Fact]
+    public async Task EvaluationStage_IsSavedOnceTogetherWithOtherWrite()
+    {
+        // 答え合わせは、RatingsRecalculated のメッセージで、ほかの段階とは別に動く（3-2c）。
+        // 処理済みの記録の代わりに、ほかの書き込み1つと合わせて、1回で保存できることを確かめる
+        var harness = EvaluationScenario.Create();
+        await EvaluationScenario.PlayNextMatchAsync(harness, 2, 1);
+        harness.ResetSaveCount();
+
+        var evaluation = (await harness.EvaluateMatches().StageAsync(Ct)).ShouldSucceed();
+        await harness.TeamRatings.ReplaceAllAsync(Make.NameOf("v1"), [], Ct);
+        harness.Database.SaveCount.ShouldBe(0);
+        await harness.Database.SaveChangesAsync(Ct);
+
+        evaluation.Outcome.ShouldBe(StageOutcome.Changed);
+        harness.Database.SaveCount.ShouldBe(1);
+        harness.Database.UnsavedChanges.ShouldBe(0);
+    }
 }

@@ -1,6 +1,7 @@
 using VerdyForecast.Domain.Common;
 using VerdyForecast.Domain.Forecasting;
 using VerdyForecast.Domain.Matches;
+using VerdyForecast.Domain.Ratings;
 
 namespace VerdyForecast.Domain.Evaluation;
 
@@ -45,5 +46,26 @@ public static class Baselines
 
         double total = pastResults.Count;
         return Result.Success(MatchOutcomeProbabilities.FromValid(homeWins / total, draws / total, awayWins / total));
+    }
+
+    /// <summary>
+    /// そのシーズンの試合の答え合わせに使う、リーグ平均の頻度（作業指示書の 3-2b と 3-2b-2 の方針で決めたこと）。
+    /// 使うのは、終わった試合のうち、そのシーズンの最初の試合の3時間前（<see cref="MatchForecaster.ResultAvailableAfter"/>）までに
+    /// 始まったものだけ。シーズンの順番は Elo の計算と同じく最初の試合の日時の順なので、これは「前のシーズンまで」の試合と同じになり、
+    /// 日程の誤りで、あとの日付の試合が前のシーズンに入っていても混ざらない。シーズンの中では、どの試合でも同じ値になる。
+    /// season は、schedule の試合のシーズンのどれか（ないときはプログラムの誤り）。前のシーズンの結果がなければ <see cref="EvaluationErrors.NoPastResults"/>。
+    /// </summary>
+    public static Result<MatchOutcomeProbabilities> LeagueFrequencyFor(Season season, IReadOnlyCollection<Match> schedule)
+    {
+        ArgumentNullException.ThrowIfNull(season);
+        ArgumentNullException.ThrowIfNull(schedule);
+
+        var target = EloReplay.SeasonsOf(schedule).FirstOrDefault(s => s.Season == season)
+            ?? throw new ArgumentException("日程にないシーズンです。", nameof(season));
+        var cutoff = target.FirstKickoff - MatchForecaster.ResultAvailableAfter;
+        List<MatchOutcome> pastResults = [.. schedule
+            .Where(m => m.Score is not null && m.Kickoff.Utc <= cutoff)
+            .Select(m => m.Score!.Outcome)];
+        return LeagueFrequency(pastResults);
     }
 }

@@ -32,7 +32,7 @@ public sealed record ForecastUpdate(StageOutcome Outcome, Forecast? Forecast, Fo
 /// ヴェルディの次の試合の、モデルの予想を作り直す（作業指示書 3-2）。試合後の処理（3-2c）が、レーティングの計算し直しのあとに呼ぶ
 /// （日程の取り込みのあとなど、ほかに呼ぶところは 3-2c と 7-2 で決める）。「モデルの予想を見る」操作も、予想がまだないときに呼ぶ（3-2b-2）。
 /// モデルのバージョンは、係数の推定の締め切りがキックオフ以前で、いちばん新しいもの（<see cref="ModelVersion.SelectFor"/>）。
-/// 材料（モデルのバージョン、両チームの試合前の Elo、期待得点）が、その試合のいちばん新しい予想と同じなら、足さない
+/// 材料（モデルのバージョン、両チームの試合前の Elo、期待得点、Elo の計算を始めたシーズン）が、その試合のいちばん新しい予想と同じなら、足さない
 /// （同じメッセージが何度届いても、同じ予想が増えないように）。キックオフのあとに作る予想は、画面にも答え合わせにも使わないので、足さない。
 /// 試合がまだ1つもない（何も取り込んでいない）ときは、することがない。試合があるのにヴェルディのチームが見つからないのは、
 /// 設定の誤り（ヴェルディの取得元での ID の誤り）なので、失敗にする（気づけるように）。
@@ -121,12 +121,14 @@ public sealed class UpdateForecast(
     }
 
     // スコアの分布は、期待得点だけで決まり、期待得点は係数と両チームの試合前の Elo で決まる。
-    // バージョンの値は登録したあと変えない決まりだが（4-7）、守られなかったときも気づけるよう、期待得点も比べる（record なので値で比べる）
+    // バージョンの値は登録したあと変えない決まりだが（4-7）、守られなかったときも気づけるよう、期待得点も比べる（record なので値で比べる）。
+    // Elo の計算を始めたシーズンも比べる（答え合わせで慣らしの予想かを決めるので、いちばん新しい予想がいつも今の計算と合うように）
     private static bool HasSameInputs(Forecast latest, Forecast created) =>
         latest.ModelVersionName == created.ModelVersionName
         && latest.HomeRatingBefore == created.HomeRatingBefore
         && latest.AwayRatingBefore == created.AwayRatingBefore
-        && latest.ExpectedGoals == created.ExpectedGoals;
+        && latest.ExpectedGoals == created.ExpectedGoals
+        && latest.EloStartSeason == created.EloStartSeason;
 
     private static Result<ForecastUpdate> Skipped(ForecastSkipReason reason) =>
         Result.Success(new ForecastUpdate(StageOutcome.Skipped, Forecast: null, reason));

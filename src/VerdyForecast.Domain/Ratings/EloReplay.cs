@@ -13,7 +13,12 @@ public sealed record SeasonSchedule(Season Season, DateTimeOffset FirstKickoff, 
 /// <summary>計算し直した結果。</summary>
 /// <param name="Ratings">最後に始めたシーズンの、全チームの値（反映した試合のあと）。</param>
 /// <param name="Changes">反映した試合ごとの、前と後の値（反映した順）。</param>
-public sealed record EloReplayResult(IReadOnlyDictionary<TeamId, double> Ratings, IReadOnlyList<RatingChange> Changes);
+/// <param name="StartSeason">
+/// 実際に計算を始めたシーズン。結果を1つ以上反映した、いちばん古いシーズンで、1つも反映していなければ、最後に始めたシーズン
+/// （日程だけのシーズンでは、全チームが 1500 のまま次のシーズンに引き継がれるので、計算を始めたことにならない）。
+/// Elo の慣らしのシーズン（作業指示書 D4。答え合わせでモデルを外すシーズン）の判定に使う（3-2b-3）。
+/// </param>
+public sealed record EloReplayResult(IReadOnlyDictionary<TeamId, double> Ratings, IReadOnlyList<RatingChange> Changes, Season StartSeason);
 
 /// <summary>
 /// Elo レーティングを、試合の日程と結果から最初から計算し直す手順（作業指示書 2-5、2-8、3-2）。
@@ -62,6 +67,7 @@ public static class EloReplay
 
         var table = RatingTable.Create(elo);
         var changes = new List<RatingChange>();
+        Season? startSeason = null;
         foreach (var season in seasons.Take(lastIndex + 1))
         {
             var started = table.StartSeason(season.Season, season.Teams);
@@ -83,9 +89,10 @@ public static class EloReplay
                 }
 
                 changes.Add(applied.Value);
+                startSeason ??= season.Season;
             }
         }
 
-        return Result.Success(new EloReplayResult(new Dictionary<TeamId, double>(table.Ratings), changes));
+        return Result.Success(new EloReplayResult(new Dictionary<TeamId, double>(table.Ratings), changes, startSeason ?? throughSeason));
     }
 }

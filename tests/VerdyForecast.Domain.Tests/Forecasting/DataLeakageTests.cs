@@ -72,6 +72,19 @@ public class DataLeakageTests
     }
 
     [Fact]
+    public void Forecast_AfterAddingOlderLabelledSeasonAfterKickoff_IsExactlyTheSame()
+    {
+        // 古い名前のシーズン（2023年）の試合が、キックオフより後の日付で結果つきで入った（日程の誤りなど）。
+        // シーズンの順番は最初の試合の日時で決まるので、2023年は 2025年より後になり、Elo の計算を始めたシーズンも変わらない
+        var scenario = ForecastScenario.Create();
+        var before = Forecast(scenario);
+
+        scenario.AddFinished("2023", new(2025, 4, 5, 5, 0, 0, TimeSpan.Zero), Team1, Team3, 5, 0);
+
+        ShouldBeExactlyTheSame(Forecast(scenario), before);
+    }
+
+    [Fact]
     public void Forecast_AfterAddingDataFromBeforeKickoff_Changes()
     {
         // このテストのしかけが、本当の変化を見落とさないことの確認。キックオフより前のデータを足すと、予想は変わる
@@ -98,6 +111,7 @@ public class DataLeakageTests
         later.HomeRatingBefore.ShouldBe(first.HomeRatingBefore);
         later.AwayRatingBefore.ShouldBe(first.AwayRatingBefore);
         later.Distribution.All.ShouldBe(first.Distribution.All);
+        later.EloStartSeason.ShouldBe(first.EloStartSeason);
     }
 
     private static Forecast Forecast(ForecastScenario scenario) =>
@@ -115,5 +129,6 @@ public class DataLeakageTests
         actual.Outcomes.ShouldBe(expected.Outcomes);
         actual.MostLikelyScore.ShouldBe(expected.MostLikelyScore);
         actual.Distribution.All.ShouldBe(expected.Distribution.All);
+        actual.EloStartSeason.ShouldBe(expected.EloStartSeason);
     }
 }

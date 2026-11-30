@@ -36,8 +36,18 @@ public class NullArgumentTests
         // 評価
         ("Baselines.LeagueFrequency", "pastResults", () => Baselines.LeagueFrequency(null!)),
         ("EvaluationSummary.From", "evaluations", () => EvaluationSummary.From(null!)),
-        ("Evaluator.EvaluateMyPrediction", "prediction", () => Evaluator.EvaluateMyPrediction(null!, Scheduled(), _verdy)),
-        ("Evaluator.EvaluateMyPrediction", "match", () => Evaluator.EvaluateMyPrediction(Prediction(), null!, _verdy)),
+        ("Baselines.LeagueFrequencyFor", "season", () => Baselines.LeagueFrequencyFor(null!, [Scheduled()])),
+        ("Baselines.LeagueFrequencyFor", "schedule", () => Baselines.LeagueFrequencyFor(Make.SeasonOf(), null!)),
+        ("EvaluationReport.Build", "schedule", () => EvaluationReport.Build(null!, _verdy, [])),
+        ("EvaluationReport.Build", "evaluations", () => EvaluationReport.Build([], _verdy, null!)),
+        ("Evaluator.EvaluateMyPrediction", "prediction", () => Evaluator.EvaluateMyPrediction(null!, MyPredictionVersion.Final, Scheduled(), _verdy)),
+        ("Evaluator.EvaluateMyPrediction", "match", () => Evaluator.EvaluateMyPrediction(Prediction(), MyPredictionVersion.Final, null!, _verdy)),
+        ("Evaluator.EvaluateModel(Forecast)", "forecast", () => Evaluator.EvaluateModel(null!, Scheduled())),
+        ("Evaluator.EvaluateModel(Forecast)", "match", () => Evaluator.EvaluateModel(ForecastScenarioForecast(), null!)),
+        ("VerdyMatchEvaluation.TargetsOf", "schedule", () => VerdyMatchEvaluation.TargetsOf(null!, _verdy)),
+        ("VerdyMatchEvaluation.Evaluate", "match", () => VerdyMatchEvaluation.Evaluate(null!, [], _verdy, [], null)),
+        ("VerdyMatchEvaluation.Evaluate", "schedule", () => VerdyMatchEvaluation.Evaluate(Scheduled(), null!, _verdy, [], null)),
+        ("VerdyMatchEvaluation.Evaluate", "forecasts", () => VerdyMatchEvaluation.Evaluate(Scheduled(), [], _verdy, null!, null)),
         ("Evaluator.EvaluateModel", "probabilities", () => Evaluator.EvaluateModel(null!, Make.ScoreOf(1, 0), Scheduled())),
         ("Evaluator.EvaluateModel", "predictedScore", () => Evaluator.EvaluateModel(Baselines.Uniform, null!, Scheduled())),
         ("Evaluator.EvaluateModel", "match", () => Evaluator.EvaluateModel(Baselines.Uniform, Make.ScoreOf(1, 0), null!)),
@@ -61,6 +71,7 @@ public class NullArgumentTests
         ("MatchForecaster.Create", "clock", () => MatchForecaster.Create(Scheduled(), [], ForecastScenario.Model(), null!)),
         ("Forecast.LatestBefore", "match", () => Forecast.LatestBefore(null!, [])),
         ("Forecast.LatestBefore", "forecasts", () => Forecast.LatestBefore(Scheduled(), null!)),
+        ("Forecast.IsBurnInFor", "match", () => ForecastScenarioForecast().IsBurnInFor(null!)),
         ("ModelVersion.Create", "name", () => ModelVersion.Create(null!, EloSettings.Default, Coefficients(), Make.KickoffAt(), true)),
         ("ModelVersion.Create", "elo", () => ModelVersion.Create(Make.NameOf(), null!, Coefficients(), Make.KickoffAt(), true)),
         ("ModelVersion.Create", "coefficients", () => ModelVersion.Create(Make.NameOf(), EloSettings.Default, null!, Make.KickoffAt(), true)),
@@ -164,6 +175,14 @@ public class NullArgumentTests
     private static Tag NewTag() => Tag.Create(Make.NameOf(), TagKind.Good, TagKeywords.None);
 
     private static GoalModelCoefficients Coefficients() => GoalModelCoefficients.Create(0.3, 0.1, 0.12).ShouldSucceed();
+
+    // 予想の試合のキックオフより前の時計で作る
+    private static Forecast ForecastScenarioForecast()
+    {
+        var scenario = ForecastScenario.Create();
+        return MatchForecaster.Create(scenario.Target, scenario.History, ForecastScenario.Model(), new FakeTimeProvider(new DateTimeOffset(2025, 3, 1, 0, 0, 0, TimeSpan.Zero)))
+            .ShouldSucceed();
+    }
 
     private static Dictionary<TeamId, double> TwoTeamRatings() => new() { [_verdy] = 1500, [_opponent] = 1500 };
 }

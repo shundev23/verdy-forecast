@@ -309,6 +309,56 @@ public class UpdateForecastTests
         await ShouldBeSkippedAsync(harness, ForecastSkipReason.KickoffReached);
     }
 
+    // ---- Elo の計算を始めたシーズン（慣らしのシーズンの判定。3-2b-3） ----
+
+    [Fact]
+    public async Task Execute_OlderSeasonWithResultsImported_AddsForecastWithEarlierStartSeason()
+    {
+        // 2026-27 しかないときの予想は、Elo を 2026-27 から計算した。2025-26 の結果を取り込むと、材料が変わるので予想を足す
+        var harness = ScheduleScenario.Create();
+        var first = (await harness.UpdateForecast().ExecuteAsync(Ct)).ShouldSucceed().Forecast.ShouldNotBeNull();
+        first.EloStartSeason.ShouldBe(Season.Create("2026-27").ShouldSucceed());
+        EvaluationScenario.AddPreviousSeason(harness);
+
+        var update = (await harness.UpdateForecast().ExecuteAsync(Ct)).ShouldSucceed();
+
+        update.Outcome.ShouldBe(StageOutcome.Changed);
+        update.Forecast.ShouldNotBeNull().EloStartSeason.ShouldBe(Season.Create(EvaluationScenario.PreviousSeason).ShouldSucceed());
+    }
+
+    [Fact]
+    public async Task Execute_OnlyStartSeasonChanged_AddsForecast()
+    {
+        // 2026-27 にいない2チーム（ID 5 と 6）だけの 2025-26 を、結果つきで取り込んだ。2026-27 のチームは、どれも 1500 から始まるので
+        // Elo と期待得点は前の予想と同じだが、Elo の計算を始めたシーズンが変わったので、予想を足す（3-2b-3 で決めたこと）
+        var harness = ScheduleScenario.Create();
+        var first = (await harness.UpdateForecast().ExecuteAsync(Ct)).ShouldSucceed().Forecast.ShouldNotBeNull();
+        harness.SeedMatch(101, new DateTimeOffset(2026, 2, 7, 5, 0, 0, TimeSpan.Zero), new(5), new(6), (1, 0), EvaluationScenario.PreviousSeason);
+
+        var update = (await harness.UpdateForecast().ExecuteAsync(Ct)).ShouldSucceed();
+
+        var added = update.Forecast.ShouldNotBeNull();
+        added.HomeRatingBefore.ShouldBe(first.HomeRatingBefore);
+        added.AwayRatingBefore.ShouldBe(first.AwayRatingBefore);
+        added.ExpectedGoals.ShouldBe(first.ExpectedGoals);
+        update.Outcome.ShouldBe(StageOutcome.Changed);
+        added.EloStartSeason.ShouldBe(Season.Create(EvaluationScenario.PreviousSeason).ShouldSucceed());
+    }
+
+    [Fact]
+    public async Task Execute_OlderSeasonWithOnlyScheduleImported_IsUnchanged()
+    {
+        // 日程だけの 2025-26 では、Elo も計算を始めたシーズンも変わらないので、予想を足さない
+        var harness = ScheduleScenario.Create();
+        (await harness.UpdateForecast().ExecuteAsync(Ct)).ShouldSucceed();
+        harness.SeedMatch(101, new DateTimeOffset(2026, 2, 7, 5, 0, 0, TimeSpan.Zero), Harness.Verdy, Harness.Opponent, season: EvaluationScenario.PreviousSeason);
+
+        var update = (await harness.UpdateForecast().ExecuteAsync(Ct)).ShouldSucceed();
+
+        update.Outcome.ShouldBe(StageOutcome.Unchanged);
+        harness.Forecasts.Items.ShouldHaveSingleItem();
+    }
+
     // ---- 失敗 ----
 
     [Fact]

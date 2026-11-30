@@ -131,6 +131,7 @@ public class ForecastSelectionTests
             homeRatingBefore: 1500,
             awayRatingBefore: 1500,
             expectedGoals,
-            ScoreDistribution.FromExpectedGoals(expectedGoals));
+            ScoreDistribution.FromExpectedGoals(expectedGoals),
+            Make.SeasonOf("2025-26"));
     }
 }

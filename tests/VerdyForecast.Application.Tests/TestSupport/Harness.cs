@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Time.Testing;
 using VerdyForecast.Application.Common;
+using VerdyForecast.Application.Evaluation;
 using VerdyForecast.Application.Forecasts;
 using VerdyForecast.Application.Home;
 using VerdyForecast.Application.Ports;
@@ -37,6 +38,7 @@ internal sealed class Harness
         AuditLog = new(Database);
         Forecasts = new(Database);
         TeamRatings = new(Database);
+        Evaluations = new(Database);
 
         if (registerVerdy)
         {
@@ -70,6 +72,8 @@ internal sealed class Harness
     public FakeModelVersionRepository ModelVersions { get; } = new();
 
     public FakeTeamRatingRepository TeamRatings { get; }
+
+    public FakeEvaluationRepository Evaluations { get; }
 
     public FakeTimeProvider Clock { get; } = new(Kickoff.AddDays(-1));
 
@@ -134,4 +138,8 @@ internal sealed class Harness
 
     public RevealModelForecast RevealModelForecast() =>
         new(Matches, Teams, Predictions, Forecasts, ModelVersions, UpdateForecast(), Database, VerdySettings, Clock);
+
+    public EvaluateMatches EvaluateMatches() => new(Matches, Teams, Forecasts, Predictions, Evaluations, Database, VerdySettings);
+
+    public GetEvaluationSummary GetEvaluationSummary() => new(Matches, Teams, Evaluations, VerdySettings);
 }
