@@ -3,17 +3,23 @@ using VerdyForecast.Domain.Matches;
 
 namespace VerdyForecast.Application.Ports;
 
-/// <summary>取得元での試合の状態。取得元ごとの表し方は、実装（Infrastructure）でこの5つに直す。</summary>
+/// <summary>取得元での試合の状態。取得元ごとの表し方は、実装（Infrastructure）でこの6つに直す（振り分け方は作業指示書 3-2c の 4-3 への申し送り）。</summary>
 public enum ExternalMatchStatus
 {
     /// <summary>予定（まだ始まっていない）</summary>
     Scheduled,
 
-    /// <summary>試合中（取り込みでは、結果として使わない）</summary>
+    /// <summary>試合中（取り込みでは、結果として使わない。数分で再開する一時的な中断も、ここに入れる）</summary>
     InProgress,
 
-    /// <summary>延期・中止・中断（日時を決め直す試合。日時が決まっていなければ、キックオフは null）</summary>
+    /// <summary>延期・中止（始まっていない、日時を決め直す試合。日時が決まっていなければ、キックオフは null）</summary>
     Postponed,
+
+    /// <summary>
+    /// 中断（始まってから止まり、別の日に続きをする試合。日時が決まっていなければ、キックオフは null）。
+    /// 予想はロックしたままにして、答え合わせもしない（作業指示書 3-2c）。延期と見分けられない取得元では、延期にする。
+    /// </summary>
+    Suspended,
 
     /// <summary>終わった（90分のスコアが決まった）</summary>
     Finished,

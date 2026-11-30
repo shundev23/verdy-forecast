@@ -28,8 +28,12 @@ public static class VerdyMatchEvaluation
     /// モデル: 作った日時が今のキックオフより前の、最後の予想（<see cref="Forecast.LatestBefore"/>）があり、Elo の慣らしのシーズンの予想でないとき。
     /// 自分の予想（見る前と最後）: 予想があり、その版が今のキックオフより前のものとき（<see cref="Evaluator.EvaluateMyPrediction"/>）。
     /// 一様のベースライン: いつも。リーグ平均の頻度: 前のシーズンまでの結果があるとき（<see cref="Baselines.LeagueFrequencyFor"/>）。
+    /// ただし、始まってから中断した試合（<see cref="Match.WasSuspended"/>）は答え合わせしないので、どの行も作らない
+    /// （自分の予想は最初のキックオフでロックしたままだが、モデルは日時を決め直したあとも予想を作るので、公平に比べられないため。3-2c）。
+    /// 成績のまとめでは、終わった試合には数えるが、比べた試合には入らない。
     /// match が終わったヴェルディの試合でないとき、forecasts や prediction が別の試合のものときは、プログラムの誤りとして例外
-    /// （forecasts のときは <see cref="Forecast.LatestBefore"/>、prediction のときは <see cref="Evaluator.EvaluateMyPrediction"/> が出す）。
+    /// （forecasts のときは <see cref="Forecast.LatestBefore"/>、prediction のときは <see cref="Evaluator.EvaluateMyPrediction"/> が出す。
+    /// 中断した試合では、prediction のときは、ここで出す）。
     /// </summary>
     /// <param name="match">答え合わせする試合。</param>
     /// <param name="schedule">すべての試合（リーグ平均の頻度を出すため。match も含む）。</param>
@@ -51,8 +55,19 @@ public static class VerdyMatchEvaluation
             throw new ArgumentException("終わったヴェルディの試合ではありません。", nameof(match));
         }
 
-        var rows = new List<MatchEvaluation>();
+        // 別の試合の予想が混ざっていないかは、中断した試合でも確かめる（プログラムの誤りを見逃さないように）
         var forecast = Forecast.LatestBefore(match, forecasts);
+        if (match.WasSuspended)
+        {
+            if (prediction is not null && prediction.MatchId != match.Id)
+            {
+                throw new ArgumentException("この予想とは別の試合です。", nameof(match));
+            }
+
+            return [];
+        }
+
+        var rows = new List<MatchEvaluation>();
         if (forecast is not null && Evaluator.EvaluateModel(forecast, match) is { IsSuccess: true } model)
         {
             rows.Add(new MatchEvaluation(

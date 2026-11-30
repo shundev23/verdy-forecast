@@ -40,7 +40,10 @@ public sealed record MyPredictionDetails(
 /// <param name="VerdySide">ヴェルディが、ホームとアウェイのどちらか。</param>
 /// <param name="OpponentId">相手のチーム。</param>
 /// <param name="OpponentName">相手のチームの名前。</param>
-/// <param name="IsOpen">今、予想を入れたり変えたりできるか（予定の状態で、キックオフより前。できなければ、画面は見るだけ）。</param>
+/// <param name="IsOpen">
+/// 今、予想を入れたり変えたりできるか（予定の状態で、キックオフより前。始まってから中断した試合は、日時を決め直してもできない。3-2c）。
+/// できなければ、画面は見るだけ。
+/// </param>
 /// <param name="Prediction">自分の予想。まだ入れていなければ null。</param>
 public sealed record MyPredictionView(
     MatchId MatchId,
@@ -117,10 +120,4 @@ public sealed class GetMyPrediction(
             prediction.SnapshotAtModelReveal,
             prediction.ChangedAfterModelRevealed,
             prediction.CheckCanDelete(match, now).IsSuccess);
-
-    // 一度読んだ時刻を返し続ける時計（1回の取得の中で、判定の時刻をそろえる）
-    private sealed class InstantClock(DateTimeOffset now) : TimeProvider
-    {
-        public override DateTimeOffset GetUtcNow() => now;
-    }
 }

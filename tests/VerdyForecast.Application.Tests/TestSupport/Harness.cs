@@ -3,6 +3,7 @@ using VerdyForecast.Application.Common;
 using VerdyForecast.Application.Evaluation;
 using VerdyForecast.Application.Forecasts;
 using VerdyForecast.Application.Home;
+using VerdyForecast.Application.MatchResults;
 using VerdyForecast.Application.Ports;
 using VerdyForecast.Application.Predictions;
 using VerdyForecast.Application.Ratings;
@@ -31,6 +32,9 @@ internal sealed class Harness
 
     public Harness(bool registerVerdy = true)
     {
+        Source = new(Calls, Clock);
+        RawData = new(Calls);
+        FetchLog = new(Calls);
         Matches = new(Database);
         Teams = new(Database);
         Predictions = new(Database);
@@ -78,6 +82,18 @@ internal sealed class Harness
     public FakeTimeProvider Clock { get; } = new(Kickoff.AddDays(-1));
 
     public VerdyTeamSettings VerdySettings { get; } = new(VerdyExternalId);
+
+    /// <summary>試合結果の取得元の設定（名前は、チームの取得元での ID と同じ「test-source」）。</summary>
+    public MatchResultSourceSettings SourceSettings { get; } = new(VerdyExternalId.Source);
+
+    /// <summary>取り込みのポートのフェイクを呼んだ順番（<see cref="FakeMatchResultSource"/> などの定数）。</summary>
+    public List<string> Calls { get; } = [];
+
+    public FakeMatchResultSource Source { get; }
+
+    public FakeRawDataStore RawData { get; }
+
+    public FakeFetchLog FetchLog { get; }
 
     /// <summary>予定の試合（ID 10）。指定しなければ、ヴェルディのホームの試合。</summary>
     public Match SeedScheduledMatch(TeamId? home = null, TeamId? away = null) =>
@@ -142,4 +158,9 @@ internal sealed class Harness
     public EvaluateMatches EvaluateMatches() => new(Matches, Teams, Forecasts, Predictions, Evaluations, Database, VerdySettings);
 
     public GetEvaluationSummary GetEvaluationSummary() => new(Matches, Teams, Evaluations, VerdySettings);
+
+    public ImportSeason ImportSeason() => new(Source, RawData, FetchLog, Matches, Teams, Database, SourceSettings, Clock);
+
+    public SyncSeason SyncSeason() =>
+        new(ImportSeason(), RecalculateRatings(), UpdateForecast(), EvaluateMatches(), Teams, Database, VerdySettings);
 }

@@ -33,6 +33,21 @@ public class EvaluationReportTests
     }
 
     [Fact]
+    public void Build_SuspendedMatch_CountsAsFinishedButNotPaired()
+    {
+        // 始まってから中断して、決め直してから終わった試合（ID 13）は、答え合わせの行がないので比べないが、終わった試合には数える（3-2c）
+        var scenario = ForecastScenario.Create();
+        scenario.Target.Suspend().ShouldSucceed();
+        scenario.Target.Reschedule(KickoffTime.From(ForecastScenario.TargetKickoff.AddDays(7))).ShouldSucceed();
+        scenario.Target.RecordResult(Make.ScoreOf(1, 0)).ShouldSucceed();
+
+        var report = EvaluationReport.Build(scenario.History, _verdy, [.. AllSubjects(7, 0.1), .. AllSubjects(10, 0.3)]);
+
+        report.Seasons[1].FinishedMatchCount.ShouldBe(3);
+        report.Seasons[1].PairedMatchCount.ShouldBe(2);
+    }
+
+    [Fact]
     public void Build_PairedSummary_UsesSameMatchesForEverySubject()
     {
         var scenario = ForecastScenario.Create();

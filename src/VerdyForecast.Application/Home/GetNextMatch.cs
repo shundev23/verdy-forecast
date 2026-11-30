@@ -51,6 +51,10 @@ public sealed record MyPredictionSummary(TeamOutcome Choice, TeamScore Predicted
 /// <param name="VerdySide">ヴェルディが、ホームとアウェイのどちらか。</param>
 /// <param name="OpponentId">相手のチーム。</param>
 /// <param name="OpponentName">相手のチームの名前。</param>
+/// <param name="IsOpenForPredictions">
+/// 今、予想を入れたり変えたりできるか。次の試合は、ふつうは入れられるが、始まってから中断して日時を決め直した試合は、
+/// 次の試合になってもロックしたまま（3-2c。画面は、入れる案内を出さずに、理由を出す。6-3）。
+/// </param>
 /// <param name="MyPrediction">自分の予想。まだ入れていなければ null（入れるまで、モデルの予想は見られない）。</param>
 /// <param name="VerdyRecentMatches">ヴェルディの直近の試合（新しい順に、最大5試合）。</param>
 /// <param name="OpponentRecentMatches">相手の直近の試合（新しい順に、最大5試合）。</param>
@@ -62,6 +66,7 @@ public sealed record NextMatchView(
     Side VerdySide,
     TeamId OpponentId,
     Name OpponentName,
+    bool IsOpenForPredictions,
     MyPredictionSummary? MyPrediction,
     IReadOnlyList<PastMatchRow> VerdyRecentMatches,
     IReadOnlyList<PastMatchRow> OpponentRecentMatches,
@@ -73,6 +78,7 @@ public sealed record NextMatchView(
 /// （脅威モデルの T11。依存ルールのテストの ScreenReadTests でも確かめる）。
 /// 直近の試合は、両チームの終わった試合を新しい順に5試合まで（シーズンをまたぐ。DB にあるのは J1 の試合だけ）。
 /// 相手との対戦成績は、DB にある J1 の終わった試合すべてから出す（作業指示書の 3-2b で決めたこと）。
+/// 始まってから中断して日時を決め直した試合も、次の試合として返す（予想はロックしたままなので、入れられるかも返す。3-2c）。
 /// 次の試合がない（シーズンオフ、まだ何も取り込んでいない）ときは、失敗にせず null を返す。
 /// 試合があるのにヴェルディのチームが見つからないのは、設定の誤りなので失敗にする（予想を作り直す段階と同じ）。
 /// </summary>
@@ -100,8 +106,10 @@ public sealed class GetNextMatch(
             return Result.Failure<NextMatchView?>(ApplicationErrors.VerdyNotRegistered);
         }
 
+        // 次の試合と、予想を入れられるかを、同じ時刻で決める（キックオフの瞬間に読み直すと、食い違うことがあるため）
         var verdy = verdyTeamId.Value;
-        var next = VerdySchedule.NextMatch(schedule, verdy, clock.GetUtcNow());
+        var now = clock.GetUtcNow();
+        var next = VerdySchedule.NextMatch(schedule, verdy, now);
         if (next is null)
         {
             return Result.Success<NextMatchView?>(null);
@@ -127,6 +135,7 @@ public sealed class GetNextMatch(
             verdySide,
             opponent,
             NameOf(names, opponent),
+            next.IsOpenForPredictions(new InstantClock(now)),
             prediction is null ? null : new MyPredictionSummary(prediction.Choice, prediction.PredictedScore, prediction.ModelRevealedAt is not null),
             RecentMatches(finished, verdy, names),
             RecentMatches(finished, opponent, names),

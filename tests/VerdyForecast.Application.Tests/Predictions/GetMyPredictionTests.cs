@@ -85,6 +85,20 @@ public class GetMyPredictionTests
     }
 
     [Fact]
+    public async Task Execute_SuspendedAndRescheduledMatch_IsNotOpenBeforeNewKickoff()
+    {
+        // 始まってから中断して、日時を決め直した試合。予定の状態で、キックオフは先だが、見るだけ（3-2c）
+        var harness = new Harness();
+        var match = harness.SeedScheduledMatch();
+        match.Suspend().ShouldSucceed();
+        match.Reschedule(KickoffTime.From(Harness.Kickoff.AddDays(3))).ShouldSucceed();
+
+        var view = (await harness.GetMyPrediction().ExecuteAsync(Harness.MatchId, Ct)).ShouldSucceed();
+
+        (view.Status, view.Kickoff, view.IsOpen).ShouldBe((MatchStatus.Scheduled, Harness.Kickoff.AddDays(3), false));
+    }
+
+    [Fact]
     public async Task Execute_FinishedMatch_IsNotOpen()
     {
         var harness = new Harness();

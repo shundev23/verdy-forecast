@@ -22,6 +22,14 @@ internal sealed class FakeMatchRepository(FakeDatabase database) : IMatchReposit
         return match;
     }
 
+    /// <summary>取り込み済みの試合として入れる（取得元での ID と一緒に）。</summary>
+    public Match Seed(Match match, ExternalId externalId)
+    {
+        Items.Add(match);
+        _externalIds.Add(externalId, match.Id);
+        return match;
+    }
+
     public Task<Match?> FindAsync(MatchId id, CancellationToken cancellationToken) =>
         Task.FromResult(Items.SingleOrDefault(m => m.Id == id));
 

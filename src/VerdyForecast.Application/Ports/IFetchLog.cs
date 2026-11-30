@@ -3,12 +3,19 @@ namespace VerdyForecast.Application.Ports;
 /// <summary>取得を試した記録の1件（FetchLogs）。</summary>
 /// <param name="Source">取得元の名前。</param>
 /// <param name="AttemptedAt">試した日時（UTC）。</param>
-/// <param name="ErrorCode">失敗したときのエラーの Code（<see cref="PortErrors"/>）。取れたときは null。</param>
+/// <param name="ErrorCode">
+/// 失敗したときのエラーの Code（<see cref="PortErrors"/>。取得から形式の確認までが、例外や取り消しで止まったときは import.interrupted）。
+/// 取れたとき（取得元から、形式の正しいデータを受け取れたとき）は null。
+/// </param>
 public sealed record FetchAttempt(string Source, DateTimeOffset AttemptedAt, string? ErrorCode);
 
 /// <summary>
 /// 試合結果の取得を試した記録（FetchLogs）。取得元が止まっているときに、前回までのデータで表示して「データが古い」と知らせるため
-/// （security.md の A10）。失敗の有無と1日の回数（画面 S7「データの状況」）のメソッドは、そのユースケースを作るときに足す。
+/// （security.md の A10）。1回の取り込みで1件（取得元の実装のリトライの回数は入らない）。
+/// 「取れた」は、取得元から形式の正しいデータを受け取れたことで、取り込んだ変更を保存できたことではない
+/// （取り込みのあとの段階の失敗は、ユースケースの失敗と、ログとアラートで気づく。作業指示書 3-2c）。
+/// 失敗の有無（画面 S7「データの状況」）のメソッドは、そのユースケースを作るときに足す（3-2d）。同じタイマーの回で取得元を1回だけ呼ぶための
+/// 「最後に試した記録」のメソッドは 3-2c-2 で足す。S7 の「無料枠の使用状況」は、この記録ではなく、リトライも数える 4-3 の回数の記録から出す。
 /// </summary>
 public interface IFetchLog
 {

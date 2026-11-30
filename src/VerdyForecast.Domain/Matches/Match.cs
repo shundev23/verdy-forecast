@@ -30,6 +30,12 @@ public sealed class Match
     /// <summary>90分のスコア（PK 戦の結果は含めない。作業指示書 D4）。終わっていない試合では null。</summary>
     public Score? Score { get; private set; }
 
+    /// <summary>
+    /// 始まってから中断した試合か（<see cref="Suspend"/>。作業指示書 3-2c）。中断した試合は、日時を決め直しても予想をロックしたままにし、
+    /// 答え合わせもしない（途中のスコアを見てから予想を変えられないように。モデルの予想とも比べない）。一度付いたら外さない。
+    /// </summary>
+    public bool WasSuspended { get; private set; }
+
     public static Result<Match> Schedule(Season season, KickoffTime kickoff, TeamId homeTeamId, TeamId awayTeamId)
     {
         ArgumentNullException.ThrowIfNull(season);
@@ -57,6 +63,7 @@ public sealed class Match
     /// この試合の予想を、今、入れたり変えたり消したりできるか（作業指示書 2-3）。
     /// 試合が予定の状態で、今がキックオフより前のときだけ。キックオフちょうどからロックする。
     /// 延期中と終了後もロックする（延期した試合は、日時を決め直せば、その日時まで再び変えられる）。
+    /// 始まってから中断した試合（<see cref="WasSuspended"/>）は、日時を決め直してもロックしたまま（3-2c）。
     /// </summary>
     public bool IsOpenForPredictions(TimeProvider clock)
     {
@@ -73,6 +80,22 @@ public sealed class Match
         }
 
         Status = MatchStatus.Postponed;
+        return Result.Success();
+    }
+
+    /// <summary>
+    /// 始まってから中断した（取得元が「中断」と返した。作業指示書 3-2c）。延期と同じく、新しい日時が決まったら <see cref="Reschedule"/> を呼ぶ。
+    /// <see cref="WasSuspended"/> を付けるので、日時を決め直しても予想はロックしたまま。
+    /// </summary>
+    public Result Suspend()
+    {
+        if (Status == MatchStatus.Finished)
+        {
+            return Result.Failure(MatchErrors.AlreadyFinished);
+        }
+
+        Status = MatchStatus.Postponed;
+        WasSuspended = true;
         return Result.Success();
     }
 
@@ -106,5 +129,5 @@ public sealed class Match
 
     // 1回の処理の中で現在時刻を何度も読まないよう、読んだ時刻を受け取る版（自分の予想から使う）
     internal bool IsOpenForPredictionsAt(DateTimeOffset now) =>
-        Status == MatchStatus.Scheduled && now < Kickoff.Utc;
+        Status == MatchStatus.Scheduled && !WasSuspended && now < Kickoff.Utc;
 }

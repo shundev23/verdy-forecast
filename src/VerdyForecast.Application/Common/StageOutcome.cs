@@ -13,6 +13,9 @@ public enum StageOutcome
     /// <summary>前と同じなので、何も変えなかった</summary>
     Unchanged,
 
-    /// <summary>することがなかった（理由は、それぞれの結果に入れる）</summary>
+    /// <summary>
+    /// することがなかった（理由は、それぞれの結果に入れる）。試合結果の取り込み（ImportSeason）では「取得元から取れなかった」で、
+    /// 理由は SeasonImport.NotImportedReason。試合後の処理では、取り込まなかったメッセージを処理済みにしない（作業指示書 3-2c）。
+    /// </summary>
     Skipped,
 }

@@ -28,4 +28,21 @@ public static class ApplicationErrors
 
     /// <summary>使用中でないタグは、すでに付いているレビューに残すことはできるが、新しく付けることはできない。</summary>
     public static readonly DomainError TagInactive = new("tag.inactive", "使用中でない戦術タグは、新しく付けられません。");
+
+    // 試合結果の取り込み（3-2c）で、取り込まなかった項目の理由。取り込みの結果に入れてログに出す（API では返さない）
+
+    /// <summary>取得元での状態が、どれにも当てはまらない試合（没収試合など）。</summary>
+    public static readonly DomainError ImportUnsupportedStatus = new("import.unsupportedStatus", "取得元での試合の状態が、取り込めるものではありません（没収試合など）。");
+
+    /// <summary>試合かチームの、取得元での ID の取得元が、設定の取得元と違う（取得元は1つだけ。差し替えるときに結びつけを作る）。</summary>
+    public static readonly DomainError ImportOtherSource = new("import.otherSource", "設定と違う取得元の ID が入っています。");
+
+    /// <summary>取り込むシーズンとは違うシーズンの試合。</summary>
+    public static readonly DomainError ImportOtherSeason = new("import.otherSeason", "取り込むシーズンとは違うシーズンの試合です。");
+
+    /// <summary>
+    /// 取得を試した記録（FetchLogs）に入れる。取得元を呼んでから形式を確かめ終えるまで（受け取る、原本を保存する、形式を確かめる）が、
+    /// 例外や取り消しで止まったとき。
+    /// </summary>
+    public static readonly DomainError ImportInterrupted = new("import.interrupted", "試合結果の取得から、形式の確認までの途中で止まりました。");
 }

@@ -63,6 +63,18 @@ public class MyPredictionTests
     }
 
     [Fact]
+    public void Create_SuspendedMatchRescheduledBeforeNewKickoff_FailsWithLocked()
+    {
+        // 始まってから中断した試合は、日時を決め直しても、新しいキックオフの前に入れられない（3-2c。途中のスコアを見てから入れられないように）
+        var match = VerdyHomeMatch();
+        var clockAfterOriginalKickoff = ClockAt(match, secondsFromKickoff: 3_600);
+        match.Suspend().ShouldSucceed();
+        match.Reschedule(Make.KickoffAt(day: 30, hour: 10)).ShouldSucceed();
+
+        CreateWin(match, clockAfterOriginalKickoff).ShouldFailWith(PredictionErrors.Locked);
+    }
+
+    [Fact]
     public void Create_FinishedMatch_FailsWithLocked()
     {
         var match = VerdyHomeMatch();

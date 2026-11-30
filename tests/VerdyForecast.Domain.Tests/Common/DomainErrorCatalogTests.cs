@@ -30,6 +30,7 @@ public partial class DomainErrorCatalogTests
         // リフレクションで見つけられていないと、下のテストが何も確かめずに通ってしまうので、各クラスから1つずつ確かめる
         _allErrors.ShouldContain(CommonErrors.NameRequired);
         _allErrors.ShouldContain(MatchErrors.InvalidSeason);
+        _allErrors.ShouldContain(ImportErrors.DifferentMatch);
         _allErrors.ShouldContain(PlayerErrors.ShirtNumberOutOfRange);
         _allErrors.ShouldContain(PredictionErrors.Locked);
         _allErrors.ShouldContain(ReviewErrors.PlayerNotInRoster);
