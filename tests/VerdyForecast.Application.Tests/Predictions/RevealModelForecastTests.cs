@@ -210,6 +210,26 @@ public class RevealModelForecastTests
         shown.IsReferenceOnly.ShouldBeFalse();
     }
 
+    // ---- Elo の慣らしのシーズンの予想か（3-2b-3） ----
+
+    [Fact]
+    public async Task Execute_OnlyCurrentSeasonInDatabase_SaysBurnIn()
+    {
+        // 2026-27 しかないので、Elo を 2026-27 から計算した予想（答え合わせでモデルの評価に使わない）
+        var harness = await HarnessWithPredictionAsync();
+
+        (await RevealAsync(harness)).ShouldSucceed().Forecast.ShouldNotBeNull().IsBurnIn.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task Execute_PreviousSeasonInDatabase_IsNotBurnIn()
+    {
+        var harness = EvaluationScenario.Create();
+        await SavePredictionAsync(harness, ScheduleScenario.NextMatchId, TeamOutcome.Win, 2, 1);
+
+        (await RevealAsync(harness)).ShouldSucceed().Forecast.ShouldNotBeNull().IsBurnIn.ShouldBeFalse();
+    }
+
     // ---- キックオフのあと（予想はもう変えられないので、キックオフより前に作った予想があれば見せる） ----
 
     [Theory]

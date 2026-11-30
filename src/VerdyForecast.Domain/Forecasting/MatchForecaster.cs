@@ -68,6 +68,7 @@ public static class MatchForecaster
             homeRating,
             awayRating,
             expectedGoals.Value,
-            distribution));
+            distribution,
+            replay.Value.StartSeason));
     }
 }
