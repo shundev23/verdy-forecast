@@ -8,6 +8,12 @@ public interface IMyPredictionRepository
 {
     Task<MyPrediction?> FindByMatchAsync(MatchId matchId, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// 指定した試合の予想（予想のない試合のものは入らない。並びの順は決めない。試合の指定が空なら空を返す）。
+    /// 画面 S5 の試合一覧で、1シーズン分を試合ごとではなく、まとめて読むため（作業指示書 3-2d）。
+    /// </summary>
+    Task<IReadOnlyList<MyPrediction>> ListByMatchesAsync(IReadOnlyCollection<MatchId> matchIds, CancellationToken cancellationToken);
+
     /// <summary>予想を足す。保存は <see cref="IUnitOfWork"/>。</summary>
     Task AddAsync(MyPrediction prediction, CancellationToken cancellationToken);
 

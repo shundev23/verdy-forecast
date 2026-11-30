@@ -1,9 +1,11 @@
 using Microsoft.Extensions.Time.Testing;
 using VerdyForecast.Application.Common;
+using VerdyForecast.Application.DataStatus;
 using VerdyForecast.Application.Evaluation;
 using VerdyForecast.Application.Forecasts;
 using VerdyForecast.Application.Home;
 using VerdyForecast.Application.Masters;
+using VerdyForecast.Application.MatchList;
 using VerdyForecast.Application.MatchResults;
 using VerdyForecast.Application.Ports;
 using VerdyForecast.Application.PostMatch;
@@ -99,6 +101,8 @@ internal sealed class Harness
 
     public FakeFetchLog FetchLog { get; }
 
+    public FakeSourceUsageReader Usage { get; } = new();
+
     public FakeProcessedMessageStore ProcessedMessages { get; }
 
     public FakeEventPublisher Publisher { get; }
@@ -153,6 +157,10 @@ internal sealed class Harness
     public GetMatchReview GetMatchReview() => new(Matches, Teams, Players, Tags, Reviews, VerdySettings);
 
     public GetMasters GetMasters() => new(Players, Tags);
+
+    public ListMatches ListMatches() => new(Matches, Teams, Predictions, Reviews, Players, VerdySettings, Clock);
+
+    public GetDataStatus GetDataStatus() => new(FetchLog, Usage, Matches, Teams, SourceSettings, VerdySettings, Clock);
 
     public SuggestTags SuggestTags() => new(Suggester, Tags);
 

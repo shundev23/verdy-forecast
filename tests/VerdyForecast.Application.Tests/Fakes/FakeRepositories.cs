@@ -115,8 +115,24 @@ internal sealed class FakeMyPredictionRepository(FakeDatabase database) : IMyPre
 {
     public List<MyPrediction> Items { get; } = [];
 
-    public Task<MyPrediction?> FindByMatchAsync(MatchId matchId, CancellationToken cancellationToken) =>
-        Task.FromResult(Items.SingleOrDefault(p => p.MatchId == matchId));
+    /// <summary>1試合ずつ読んだ回数（まとめて読むはずの取得が、試合ごとに読んでいないかを確かめるため）。</summary>
+    public int FindByMatchCalls { get; private set; }
+
+    public Task<MyPrediction?> FindByMatchAsync(MatchId matchId, CancellationToken cancellationToken)
+    {
+        FindByMatchCalls++;
+        return Task.FromResult(Items.SingleOrDefault(p => p.MatchId == matchId));
+    }
+
+    /// <summary>まとめて読んだときに頼まれた試合（呼ばれた順。1回で読んだか、どの試合を頼んだかを確かめるため）。</summary>
+    public List<IReadOnlyCollection<MatchId>> ListByMatchesRequests { get; } = [];
+
+    // 並びの順は決めない約束なので、足した順の逆で返す（使う側が順番に頼っていないことを確かめるため）
+    public Task<IReadOnlyList<MyPrediction>> ListByMatchesAsync(IReadOnlyCollection<MatchId> matchIds, CancellationToken cancellationToken)
+    {
+        ListByMatchesRequests.Add([.. matchIds]);
+        return Task.FromResult<IReadOnlyList<MyPrediction>>([.. Items.Where(p => matchIds.Contains(p.MatchId)).Reverse()]);
+    }
 
     public Task AddAsync(MyPrediction prediction, CancellationToken cancellationToken)
     {
@@ -139,8 +155,24 @@ internal sealed class FakeMatchReviewRepository(FakeDatabase database) : IMatchR
 {
     public List<MatchReview> Items { get; } = [];
 
-    public Task<MatchReview?> FindByMatchAsync(MatchId matchId, CancellationToken cancellationToken) =>
-        Task.FromResult(Items.SingleOrDefault(r => r.MatchId == matchId));
+    /// <summary>1試合ずつ読んだ回数（まとめて読むはずの取得が、試合ごとに読んでいないかを確かめるため）。</summary>
+    public int FindByMatchCalls { get; private set; }
+
+    public Task<MatchReview?> FindByMatchAsync(MatchId matchId, CancellationToken cancellationToken)
+    {
+        FindByMatchCalls++;
+        return Task.FromResult(Items.SingleOrDefault(r => r.MatchId == matchId));
+    }
+
+    /// <summary>まとめて読んだときに頼まれた試合（呼ばれた順。1回で読んだか、どの試合を頼んだかを確かめるため）。</summary>
+    public List<IReadOnlyCollection<MatchId>> ListByMatchesRequests { get; } = [];
+
+    // 並びの順は決めない約束なので、足した順の逆で返す（使う側が順番に頼っていないことを確かめるため）
+    public Task<IReadOnlyList<MatchReview>> ListByMatchesAsync(IReadOnlyCollection<MatchId> matchIds, CancellationToken cancellationToken)
+    {
+        ListByMatchesRequests.Add([.. matchIds]);
+        return Task.FromResult<IReadOnlyList<MatchReview>>([.. Items.Where(r => matchIds.Contains(r.MatchId)).Reverse()]);
+    }
 
     public Task AddAsync(MatchReview review, CancellationToken cancellationToken)
     {

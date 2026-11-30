@@ -50,7 +50,9 @@ public sealed record VerdyScoreProbability(TeamScore Score, double Probability);
 /// </param>
 /// <param name="CreatedAt">予想を作った日時（UTC）。</param>
 /// <param name="DataAsOf">材料に使ったデータの時点（UTC）。</param>
-/// <param name="ModelRevealedAt">モデルの予想を初めて見せた日時（UTC。2回目以降も、初めての日時のまま）。</param>
+/// <param name="ModelRevealedAt">
+/// モデルの予想を初めて見せた日時（UTC。2回目以降も、初めての日時のまま）。自分の予想がない終了した試合では、何も記録しないので null。
+/// </param>
 public sealed record RevealedForecast(
     MatchId MatchId,
     DateTimeOffset Kickoff,
@@ -62,7 +64,7 @@ public sealed record RevealedForecast(
     bool IsBurnIn,
     DateTimeOffset CreatedAt,
     DateTimeOffset DataAsOf,
-    DateTimeOffset ModelRevealedAt);
+    DateTimeOffset? ModelRevealedAt);
 
 /// <summary>「モデルの予想を見る」操作の結果。見せたときは Forecast、見せられなかったときは UnavailableReason（どちらか一方だけ）。</summary>
 /// <param name="Forecast">見せた予想。見せられなかったときは null。</param>
@@ -70,7 +72,10 @@ public sealed record RevealedForecast(
 public sealed record ModelForecastReveal(RevealedForecast? Forecast, RevealUnavailableReason? UnavailableReason);
 
 /// <summary>
-/// 「モデルの予想を見る」操作（画面 S1。作業指示書 3-2b-2、脅威モデルの T11）。その試合の自分の予想がなければ、モデルの予想は返さない。
+/// 「モデルの予想を見る」操作（画面 S1。終了した試合は S3 か S5 から。作業指示書 3-2b-2、3-2d、脅威モデルの T11）。
+/// その試合の自分の予想がなければ、モデルの予想は返さない。
+/// ただし、状態が「終了」の試合は、自分の予想がなくても見せ、そのときは何も記録しない（もう予想を入れられず、延期や日時の決め直しにも戻らないため。
+/// 「キックオフを過ぎた」では決めない。延期した試合は、日時を決め直すと予想を変えられるようになるため。作業指示書 3-2d）。
 /// 予想を実際に返すときだけ、初めて見せた日時と、そのときの予想の写しを記録する（2回目以降は記録を変えない）。
 /// 初めて見せたことは、監査ログに入れない（日時を一度だけ記録して変えないので、その日時が記録になる。T14）。
 /// 見せる試合（作業指示書の 3-2b-2 の方針で決めたこと）:
@@ -103,9 +108,10 @@ public sealed class RevealModelForecast(
             return Result.Failure<ModelForecastReveal>(ApplicationErrors.MatchNotFound);
         }
 
-        // 自分の予想がなければ、モデルの予想は返さない（T11）。予想を作るより前に確かめる
+        // 自分の予想がなければ、モデルの予想は返さない（T11）。予想を作るより前に確かめる。
+        // 終了した試合だけは、自分の予想がなくても見せる（このあとは、キックオフのあとの扱いになり、予想を作ることもない。3-2d）
         var prediction = await predictions.FindByMatchAsync(match.Id, cancellationToken);
-        if (prediction is null)
+        if (prediction is null && match.Status != MatchStatus.Finished)
         {
             return Result.Failure<ModelForecastReveal>(ApplicationErrors.PredictionNotFound);
         }
@@ -116,7 +122,8 @@ public sealed class RevealModelForecast(
             return Result.Failure<ModelForecastReveal>(ApplicationErrors.VerdyNotRegistered);
         }
 
-        // 予想はヴェルディの試合にしか入れられないが、ヴェルディのチームを取り込み直したときなどに食い違うことがある
+        // 予想はヴェルディの試合にしか入れられないが、ヴェルディのチームを取り込み直したときなどに食い違うことがある。
+        // 自分の予想がない終了した試合では、ヴェルディ以外の試合も、ここで断る（モデルの予想は、ヴェルディの試合にしか作らない）
         var verdySide = match.SideOf(verdyTeamId.Value);
         if (verdySide is null)
         {
@@ -147,8 +154,9 @@ public sealed class RevealModelForecast(
             .Select(s => new VerdyScoreProbability(s.Score.ToTeamScore(verdySide.Value), s.Probability))];
         var isBurnIn = forecast.IsBurnInFor(match);
 
-        var firstReveal = prediction.ModelRevealedAt is null;
-        prediction.RecordModelRevealed(clock);
+        // 自分の予想があるときだけ、見せた日時と写しを記録する（自分の予想がない終了した試合では、記録するものがない）
+        var firstReveal = prediction is not null && prediction.ModelRevealedAt is null;
+        prediction?.RecordModelRevealed(clock);
         if (staged || firstReveal)
         {
             await unitOfWork.SaveChangesAsync(cancellationToken);
@@ -166,7 +174,7 @@ public sealed class RevealModelForecast(
                 isBurnIn,
                 forecast.CreatedAt,
                 forecast.DataAsOf,
-                prediction.ModelRevealedAt!.Value),
+                prediction?.ModelRevealedAt),
             UnavailableReason: null));
     }
 
