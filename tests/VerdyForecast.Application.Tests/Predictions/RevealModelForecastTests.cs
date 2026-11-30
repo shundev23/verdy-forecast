@@ -245,6 +245,7 @@ public class RevealModelForecastTests
         var shown = (await RevealAsync(harness)).ShouldSucceed().Forecast.ShouldNotBeNull();
 
         shown.CreatedAt.ShouldBe(stored.CreatedAt);
+        shown.ModelRevealedAt.ShouldBe(Harness.Kickoff.AddSeconds(secondsFromKickoff));
         harness.Predictions.Items.Single().ModelRevealedAt.ShouldBe(Harness.Kickoff.AddSeconds(secondsFromKickoff));
         harness.Forecasts.Items.ShouldHaveSingleItem();
         harness.Database.SaveCount.ShouldBe(1);
@@ -275,7 +276,9 @@ public class RevealModelForecastTests
 
         var shown = (await RevealAsync(harness)).ShouldSucceed().Forecast.ShouldNotBeNull();
 
+        // 自分の予想がある終了した試合では、今までどおり、初めて見せた日時を記録して返す
         shown.CreatedAt.ShouldBe(stored.CreatedAt);
+        shown.ModelRevealedAt.ShouldBe(Harness.Kickoff.AddHours(3));
         harness.Predictions.Items.Single().ModelRevealedAt.ShouldBe(Harness.Kickoff.AddHours(3));
         harness.Database.SaveCount.ShouldBe(1);
     }
@@ -342,6 +345,97 @@ public class RevealModelForecastTests
 
         ShouldBeUnavailable(harness, reveal, RevealUnavailableReason.NoForecast);
         harness.Forecasts.Items.ShouldBeEmpty();
+    }
+
+    // ---- 終了した試合では、自分の予想がなくても見せる（作業指示書 3-2d） ----
+
+    [Theory]
+    [InlineData(3 * 3600)]
+    [InlineData(-7200)]
+    public async Task Execute_FinishedMatchWithoutPrediction_ShowsForecastAndRecordsNothing(int secondsFromKickoff)
+    {
+        // もう予想を入れられないので、自分の予想がなくても見せる。記録するもの（自分の予想）がないので、何も保存しない。
+        // 「終了」かどうかで決め、キックオフの時刻では決めない（キックオフの訂正が届かず、DB のキックオフがまだ先のまま終わった試合も見せる）
+        var harness = ScheduleScenario.Create();
+        var stored = (await harness.UpdateForecast().ExecuteAsync(Ct)).ShouldSucceed().Forecast.ShouldNotBeNull();
+        harness.SetClockToKickoff(secondsFromKickoff);
+        NextMatch(harness).RecordResult(Score.Create(1, 0).ShouldSucceed()).ShouldSucceed();
+        harness.ResetSaveCount();
+
+        var shown = (await RevealAsync(harness)).ShouldSucceed().Forecast.ShouldNotBeNull();
+
+        shown.CreatedAt.ShouldBe(stored.CreatedAt);
+        shown.Probabilities.ShouldBe(stored.Outcomes.ForTeam(Side.Home));
+        shown.ModelVersionName.ShouldBe(Make.NameOf("v1"));
+        shown.ModelRevealedAt.ShouldBeNull();
+        harness.Predictions.Items.ShouldBeEmpty();
+        harness.Forecasts.Items.ShouldHaveSingleItem();
+        harness.Database.SaveCount.ShouldBe(0);
+        harness.Database.UnsavedChanges.ShouldBe(0);
+        harness.AuditLog.Entries.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task Execute_FinishedMatchWithoutPredictionOrForecast_IsUnavailableAndCreatesNothing()
+    {
+        // 終了した試合でも、キックオフより前に作った予想がなければ見せない（あとから作ることはしない）
+        var harness = ScheduleScenario.Create();
+        harness.SetClockToKickoff(3 * 3600);
+        NextMatch(harness).RecordResult(Score.Create(1, 0).ShouldSucceed()).ShouldSucceed();
+
+        var reveal = (await RevealAsync(harness)).ShouldSucceed();
+
+        ShouldBeUnavailable(harness, reveal, RevealUnavailableReason.NoForecast);
+        harness.Forecasts.Items.ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData(UnfinishedState.AtKickoff)]
+    [InlineData(UnfinishedState.AfterKickoff)]
+    [InlineData(UnfinishedState.PostponedAfterKickoff)]
+    [InlineData(UnfinishedState.SuspendedAfterKickoff)]
+    [InlineData(UnfinishedState.RescheduledAfterPostponement)]
+    public async Task Execute_UnfinishedMatchWithoutPrediction_FailsEvenWithStoredForecast(UnfinishedState state)
+    {
+        // 終了していない試合は、キックオフを過ぎていても、自分の予想がなければ見せない
+        // （延期した試合は、日時を決め直すと、また予想を入れられるようになるため。「終了」かどうかで決める）
+        var harness = ScheduleScenario.Create();
+        (await harness.UpdateForecast().ExecuteAsync(Ct)).ShouldSucceed();
+        var match = NextMatch(harness);
+        harness.SetClockToKickoff(state == UnfinishedState.AtKickoff ? 0 : 3600);
+        switch (state)
+        {
+            case UnfinishedState.PostponedAfterKickoff:
+                match.Postpone().ShouldSucceed();
+                break;
+            case UnfinishedState.SuspendedAfterKickoff:
+                match.Suspend().ShouldSucceed();
+                break;
+            case UnfinishedState.RescheduledAfterPostponement:
+                match.Postpone().ShouldSucceed();
+                match.Reschedule(KickoffTime.From(Harness.Kickoff.AddDays(7))).ShouldSucceed();
+                break;
+        }
+
+        harness.ResetSaveCount();
+
+        (await RevealAsync(harness)).ShouldFailWith(ApplicationErrors.PredictionNotFound);
+
+        harness.Forecasts.Items.ShouldHaveSingleItem();
+        harness.Database.SaveCount.ShouldBe(0);
+        harness.Database.UnsavedChanges.ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task Execute_FinishedOtherTeamsMatchWithoutPrediction_Fails()
+    {
+        // 終了した試合でも、ヴェルディの試合でなければ見せない（モデルの予想は、ヴェルディの試合にしか作らない）
+        var harness = ScheduleScenario.Create();
+        var match = harness.SeedMatch(70, Harness.Kickoff.AddDays(-3), Harness.Opponent, Harness.OtherTeam, (2, 2));
+
+        (await harness.RevealModelForecast().ExecuteAsync(match.Id, Ct)).ShouldFailWith(PredictionErrors.NotVerdyMatch);
+
+        ShouldHaveRecordedNothing(harness);
     }
 
     // ---- 見せられない（何も記録しない） ----
@@ -442,7 +536,7 @@ public class RevealModelForecastTests
     [Fact]
     public async Task Execute_NoPrediction_FailsWithoutCreatingForecast()
     {
-        // 自分の予想がなければ、モデルの予想は返さない（T11）。その場で予想を作ることもしない
+        // 自分の予想がなければ、モデルの予想は返さない（T11。終了した試合を除く）。その場で予想を作ることもしない
         var harness = ScheduleScenario.Create();
 
         (await RevealAsync(harness)).ShouldFailWith(ApplicationErrors.PredictionNotFound);
@@ -560,6 +654,24 @@ public class RevealModelForecastTests
             state.ForecastCount = harness.Forecasts.Items.Count;
         };
         return state;
+    }
+
+    public enum UnfinishedState
+    {
+        /// <summary>予定のまま、キックオフちょうど</summary>
+        AtKickoff,
+
+        /// <summary>予定のまま、キックオフの1時間後（試合中か、まだ取り込んでいない）</summary>
+        AfterKickoff,
+
+        /// <summary>キックオフのあとに延期になった</summary>
+        PostponedAfterKickoff,
+
+        /// <summary>始まってから中断した（日時はまだ決まっていない）</summary>
+        SuspendedAfterKickoff,
+
+        /// <summary>延期のあと、日時を決め直した（また予想を入れられる）</summary>
+        RescheduledAfterPostponement,
     }
 
     private sealed class StateAtSave

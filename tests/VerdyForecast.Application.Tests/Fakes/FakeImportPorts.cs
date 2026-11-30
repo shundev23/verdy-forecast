@@ -138,3 +138,23 @@ internal sealed class FakeFetchLog(List<string> calls) : IFetchLog
         return Task.FromResult(Attempts.Where(a => a.Source == source).MaxBy(a => a.AttemptedAt));
     }
 }
+
+/// <summary>
+/// 取得元を呼んだ回数の記録を読むポートのフェイク（画面 S7。書き込みはないので、Calls には残さない）。
+/// Days に入れた日を、日の始まりの古い順に、新しいほうから days 日分まで返す（フェイクは、今日がどの日かを持たない）。
+/// </summary>
+internal sealed class FakeSourceUsageReader : ISourceUsageReader
+{
+    /// <summary>記録のある日（取得元の名前は見ない）。</summary>
+    public List<DailyUsage> Days { get; } = [];
+
+    /// <summary>頼まれた取得元の名前と日数（呼ばれた順）。</summary>
+    public List<(string Source, int Days)> Requests { get; } = [];
+
+    public Task<IReadOnlyList<DailyUsage>> ListRecentDaysAsync(string source, int days, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        Requests.Add((source, days));
+        return Task.FromResult<IReadOnlyList<DailyUsage>>([.. Days.OrderBy(d => d.DayStart).TakeLast(days)]);
+    }
+}
