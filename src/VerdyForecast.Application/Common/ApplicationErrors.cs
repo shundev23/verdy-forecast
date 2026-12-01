@@ -24,7 +24,14 @@ public static class ApplicationErrors
 
     public static readonly DomainError DuplicateTag = new("review.duplicateTag", "同じ戦術タグが2回以上入っています。");
 
+    /// <summary>レビューの入力に、戦術タグのマスタにないタグが入っている（入力の誤りなので 400。変えるタグが見つからない <see cref="TagNotFound"/> とは別）。</summary>
+    public static readonly DomainError TagNotInMaster = new("review.tagNotInMaster", "戦術タグのマスタにないタグが入っています。");
+
+    /// <summary>変える戦術タグが見つからない（画面 S6。3-2e）。API では 404 にする。</summary>
     public static readonly DomainError TagNotFound = new("tag.notFound", "戦術タグが見つかりません。");
+
+    /// <summary>変える選手が見つからない（画面 S6。3-2e）。API では 404 にする。</summary>
+    public static readonly DomainError PlayerNotFound = new("player.notFound", "選手が見つかりません。");
 
     /// <summary>使用中でないタグは、すでに付いているレビューに残すことはできるが、新しく付けることはできない。</summary>
     public static readonly DomainError TagInactive = new("tag.inactive", "使用中でない戦術タグは、新しく付けられません。");

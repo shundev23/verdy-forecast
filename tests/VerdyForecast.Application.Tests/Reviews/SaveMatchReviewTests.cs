@@ -509,7 +509,7 @@ public class SaveMatchReviewTests
     [Fact]
     public Task Execute_UnknownTag_FailsAndKeepsSavedReview() => ShouldFailAndKeepSavedReview(
         ChangedCommand() with { Tags = [new ReviewTagInput(new TagId(99), TagSource.Manual)] },
-        ApplicationErrors.TagNotFound);
+        ApplicationErrors.TagNotInMaster);
 
     [Fact]
     public Task Execute_InactiveTagNotOnReview_FailsAndKeepsSavedReview() => ShouldFailAndKeepSavedReview(

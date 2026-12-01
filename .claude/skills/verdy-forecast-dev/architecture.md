@@ -87,7 +87,7 @@ verdy-forecast/
 | ポート | 役割 | 実装（Infrastructure） |
 |---|---|---|
 | `IMatchRepository`、`ITeamRepository` | 試合とチームの保存と取得。取得元での ID（`ExternalId`）と一緒に持ち、取得元ごとに別の ID を足せる | EF Core |
-| `IPlayerRepository`、`ITagRepository` | 選手名簿と、戦術タグのマスタの取得（登録と変更は、3-2e で画面 S6 のユースケースを作るときに足す。どちらも消さずに、在籍中でない・使用中でないにする） | EF Core |
+| `IPlayerRepository`、`ITagRepository` | 選手名簿と、戦術タグのマスタの保存と取得（画面 S6 の登録と変更は 3-2e。どちらも消さずに、在籍中でない・使用中でないにする） | EF Core |
 | `IMyPredictionRepository`、`IMatchReviewRepository` | 自分の予想と、試合後のレビューの保存と取得（どちらも1試合に1つ。画面 S5 のために、試合の一覧でまとめて読める。3-2d） | EF Core |
 | `IForecastRepository`、`IModelVersionRepository` | モデルの予想の保存と取得と、モデルのバージョンの取得（使うバージョンの選び方は Domain の `ModelVersion.SelectFor`、見せる予想と答え合わせに使う予想の選び方は `Forecast.LatestBefore`。登録したバージョンの値は変えない。バージョンは「参考値」の判定も持つ） | EF Core |
 | `ITeamRatingRepository`、`IEvaluationRepository` | 試合ごとのレーティングの変化と、答え合わせの結果（計算し直したら置き換える。レーティングの計算の手順は、予想と同じ Domain の `EloReplay`。答え合わせの1行と対象は Domain の `MatchEvaluation` と `EvaluationSubject`） | EF Core |
@@ -117,11 +117,12 @@ verdy-forecast/
 - 想定した失敗は `Result` で返す。Domain にないエラーは `Common/ApplicationErrors`（Code の形は Domain とそろえる）。
 - 入力をすべて確かめてから、エンティティを変える（失敗したときに、途中まで変えたエンティティを残さない）。
 - 自分の記録（予想、レビュー）を変えたら、変わった項目を監査ログ（`IAuditLog`）に残して、最後に1回だけ `IUnitOfWork.SaveChangesAsync` を呼ぶ。今と同じ内容なら、保存も監査ログもしない（`SaveKind.Unchanged`）。試合後の処理の段階になるユースケース（下）は、入力を取らず、監査ログにも残さない（自分の記録ではなく、データから計算し直したものなので）。
+- マスタ（選手名簿、戦術タグ）の変更（`Masters/RegisterPlayer`、`ChangePlayer`、`CreateTag`、`ChangeTag`）は、監査ログに入れない（自分の記録ではないため。T14。3-2e）。名前の変更は言い回しの直しだけに使い、意味が変わるタグや別の人の選手は、新しく作って古いほうを使用中・在籍中でなくする。在籍中の選手どうしの背番号と、同じ種類のタグの名前（使用中でないタグも含む）が重ならない決まりは、Domain の `RosterRule` と `TagNameRule` に置く。タグの種類は、作ったあとは変えられない（変更の入力に入れない）。
 - ヴェルディのチームは、設定の `VerdyTeamSettings`（取得元での ID）で見つける。まだ取り込んでいなければ、`team.verdyNotRegistered` を返す。
 - 試合後の処理の段階になるユースケース（予想を作り直す `UpdateForecast`、レーティングを計算し直す `RecalculateRatings`、答え合わせをする `Evaluation/EvaluateMatches`）は、保存しない変更 `StageAsync` と、それを呼んで変えたときだけ1回保存する `ExecuteAsync` を持つ（3-2b で決定）。3-2c のメッセージの処理は、いくつかの `StageAsync` と処理済みの記録を、1回の `SaveChangesAsync` にまとめる。結果は `StageOutcome`（変えた・同じ・することがない）で返し、することがないとき（次の試合やバージョンがない、ヴェルディ以外の試合など）は失敗にしない（失敗にすると、メッセージがリトライされてポイズンキューに入るため）。日程の誤りなど、直す必要があるものだけを失敗にする。
 - ヴェルディの次の試合は、予定の状態で、キックオフが今より後の試合のうち、いちばん早いもの（`Common/VerdySchedule`。予想のロックと同じ境目で、画面 S1 でも同じ決め方を使う）。始まってから中断して日時を決め直した試合も選ぶが、予想はロックしたまま（S1 の取得は、予想を入れられるかも返す。3-2c）。
 - 画面の取得のユースケース（S1 の `Home/GetNextMatch`、S2 の `Predictions/GetMyPrediction`、S3 の `Reviews/GetMatchReview`、S4 の `Evaluation/GetEvaluationSummary`、S5 の `MatchList/ListMatches`、S6 の `Masters/GetMasters`、S7 の `DataStatus/GetDataStatus`）は読むだけで、`IUnitOfWork` を受け取らない。S1、S2、S3、S5、S6、S7 はモデルの出力（予想、Elo、期待得点）を読まない。S7 は、取得を試した記録を、記録を足すメソッドのない `IFetchLogReader` で読む（記録を足すメソッドはすぐに保存するので、保存の回数では書き込みに気づけないため）。S4 は終わった試合の答え合わせの結果を読むが、モデルの予想そのものは読まない。S3 は、タグの候補（AI にメモを送る）も使わない（脅威モデルの T11。ArchitectureTests の `ScreenReadTests` で、取得ごとに使ってよいものだけを並べて確かめる。保存や操作のユースケースと同じフォルダにある取得は、名前空間ではなく型の名前で選ぶ。3-2d からは、新しい取得はどれも型の名前で選ぶ。S1 の `Home/` だけ名前空間で選ぶ）。どの取得も使ってよい `Common/` も、使ってよいもの（Domain の Common・Matches・Teams と、ヴェルディのチームを探すポートと、設定の値）だけに依存する（共通の部品を通して、間接にモデルの出力を読んだり書いたりできないように。3-2d）。結果がないとき（次の試合がない、レビューがまだないなど）は、失敗にせず null で返す。失敗することがない取得（S6、S7）は、`Result` で包まずに返す。
-- 保存が毎回全体を置き換えるもの（試合後のレビュー）は、画面の取得で、保存で送る値をすべて返す（画面で一部を直して保存し直しても、ほかの値が消えないように。3-2d）。画面の選択肢の決まり（レビューに付けられるタグなど）は、保存の確かめと同じものを Domain に置いて、両方から使う（Domain の `ReviewTagRule`）。
+- 保存が毎回全体を置き換えるもの（試合後のレビュー、3-2e の選手とタグの変更）は、画面の取得（S3 の `GetMatchReview`、S6 の `GetMasters`）で、保存で送る値をすべて返す（画面で一部を直して保存し直しても、ほかの値が消えないように。3-2d）。画面の選択肢の決まり（レビューに付けられるタグなど）は、保存の確かめと同じものを Domain に置いて、両方から使う（Domain の `ReviewTagRule`）。
 - 答え合わせ（3-2b-3）の決まりは Domain に置く。1試合ごとに、どの対象の行を作るかは `VerdyMatchEvaluation`、成績のまとめ（比べる相手がそろった試合だけで比べる、シーズンごとに分ける）は `EvaluationReport`。`EvaluateMatches` は、入力を取らずに毎回すべての終わったヴェルディの試合を答え合わせし直し、保存した結果と試合と対象の組で比べて、変わった試合だけ置き換える。
 - モデルの予想を見せるのは `Predictions/RevealModelForecast` だけ（T11。3-2b-2）。自分の予想がなければ見せない。ただし、状態が「終了」の試合は、自分の予想がなくても見せ、そのときは何も記録しない（「キックオフを過ぎた」では決めない。延期した試合は、日時を決め直すと予想を変えられるようになるため。3-2d）。キックオフ前は今の次の試合だけを見せ、予想を実際に返すときだけ、初めて見せた日時と写しを記録する。返すものを全部作ってから記録して、変えたときだけ1回保存する。予想がまだないときは、`UpdateForecast` の段階（次の試合だと確かめた試合を渡す入口）で作り、見せた記録と一緒に保存する。初めて見せたことは、自分の予想の変更だが、監査ログには入れない（日時を一度だけ記録して変えないので、その日時が記録になる。T11、T14。上の監査ログの決まりの例外）。
 - 外部のサービス（AI Language など）の応答は、信用しない入力として扱う（例: 戦術タグの候補は、マスタにある使用中のタグだけにする）。

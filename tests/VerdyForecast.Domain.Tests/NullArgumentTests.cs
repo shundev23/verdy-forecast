@@ -98,6 +98,8 @@ public class NullArgumentTests
         ("Player.Register", "shirtNumber", () => Player.Register(Make.NameOf(), null!, Position.Forward)),
         ("Player.Update", "name", () => Make.PlayerOf(1).Update(null!, Make.ShirtNumberOf(10), Position.Forward)),
         ("Player.Update", "shirtNumber", () => Make.PlayerOf(1).Update(Make.NameOf(), null!, Position.Forward)),
+        ("RosterRule.IsShirtNumberTaken", "roster", () => RosterRule.IsShirtNumberTaken(null!, null, Make.ShirtNumberOf(10), true)),
+        ("RosterRule.IsShirtNumberTaken", "shirtNumber", () => RosterRule.IsShirtNumberTaken([], null, null!, true)),
 
         // 自分の予想
         ("MyPrediction.Create", "match", () => MyPrediction.Create(null!, _verdy, TeamOutcome.Win, Make.TeamScoreOf(2, 1), null, Clock())),
@@ -145,6 +147,9 @@ public class NullArgumentTests
         ("Tag.ChangeKeywords", "keywords", () => NewTag().ChangeKeywords(null!)),
         ("Tag.IsSuggestedBy", "phrase", () => NewTag().IsSuggestedBy(null!)),
         ("TagKeywords.Create", "values", () => TagKeywords.Create(null!)),
+        ("TagKeywords.SameAs", "other", () => TagKeywords.None.SameAs(null!)),
+        ("TagNameRule.IsNameTaken", "tags", () => TagNameRule.IsNameTaken(null!, null, Make.NameOf(), TagKind.Good)),
+        ("TagNameRule.IsNameTaken", "name", () => TagNameRule.IsNameTaken([], null, null!, TagKind.Good)),
         ("Team.Create", "name", () => Team.Create(null!)),
         ("Team.Rename", "name", () => Team.Create(Make.NameOf()).Rename(null!)),
     ];
