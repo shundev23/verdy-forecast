@@ -230,7 +230,7 @@ public sealed class MatchReview
             return Result.Failure(ReviewErrors.PlayerNotInRoster);
         }
 
-        // 背番号まで同じ（名簿の誤り）でも結果が毎回同じになるよう、最後に ID で比べる
+        // 背番号まで同じ（退団した選手の番号を使ったときなど）でも結果が毎回同じになるよう、最後に ID で比べる
         var best = candidates
             .OrderByDescending(c => c.Rating.Final!.Value)
             .ThenByDescending(c => c.Appearance.Goals)

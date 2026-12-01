@@ -73,5 +73,21 @@ public class TagKeywordsTests
         keywords.Values.ShouldBe(["プレス", "x\uFFFE", "y\uD800"]);
     }
 
+    [Theory]
+    [InlineData(new[] { "プレス", "ハイプレス" }, new[] { "プレス", "ハイプレス" }, true)]
+    [InlineData(new string[0], new string[0], true)]
+    [InlineData(new[] { "プレス", "ハイプレス" }, new[] { "ハイプレス", "プレス" }, false)]
+    [InlineData(new[] { "CK" }, new[] { "ck" }, false)]
+    [InlineData(new[] { "CK" }, new[] { "ＣＫ" }, false)]
+    [InlineData(new[] { "プレス" }, new[] { "プレス", "ハイプレス" }, false)]
+    [InlineData(new[] { "プレス", "ハイプレス" }, new[] { "プレス" }, false)]
+    public void SameAs_ComparesValuesInOrderExactly(string[] left, string[] right, bool same)
+    {
+        // マスタの変更で「今と同じ」かを決める。書き方（全角と半角、大文字と小文字）や順番の直しも、違いとみなす
+        KeywordsOf(left).SameAs(KeywordsOf(right)).ShouldBe(same);
+    }
+
+    private static TagKeywords KeywordsOf(string[] values) => TagKeywords.Create(values).ShouldSucceed();
+
     private static string[] Distinct(int count) => [.. Enumerable.Range(1, count).Select(i => "キーワード" + i)];
 }

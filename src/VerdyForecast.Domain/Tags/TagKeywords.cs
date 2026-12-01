@@ -22,6 +22,16 @@ public sealed class TagKeywords
     /// <summary>キーワード（入れた順。前後の空白は除いてある）。</summary>
     public IReadOnlyList<string> Values => _values;
 
+    /// <summary>
+    /// 同じキーワードを、同じ順で持っているか（1文字も違わないとき。全角と半角、大文字と小文字の違いも、違いとみなす）。
+    /// マスタの変更で「今と同じ」かを決めるのに使う（書き方や順番の直しも、変更として保存するため）。
+    /// </summary>
+    public bool SameAs(TagKeywords other)
+    {
+        ArgumentNullException.ThrowIfNull(other);
+        return _values.SequenceEqual(other._values, StringComparer.Ordinal);
+    }
+
     public static Result<TagKeywords> Create(IEnumerable<string?> values)
     {
         ArgumentNullException.ThrowIfNull(values);

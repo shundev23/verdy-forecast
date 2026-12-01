@@ -97,18 +97,40 @@ internal sealed class FakeTeamRepository(FakeDatabase database) : ITeamRepositor
     }
 }
 
-internal sealed class FakePlayerRepository : IPlayerRepository
+internal sealed class FakePlayerRepository(FakeDatabase database) : IPlayerRepository
 {
+    /// <summary>名簿（テストの準備で直接入れたものは、保存済みとして扱う）。</summary>
     public List<Player> Items { get; } = [];
 
     public Task<IReadOnlyList<Player>> ListAsync(CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<Player>>([.. Items]);
+
+    public Task<Player?> FindAsync(PlayerId id, CancellationToken cancellationToken) => Task.FromResult(Items.SingleOrDefault(p => p.Id == id));
+
+    public Task AddAsync(Player player, CancellationToken cancellationToken)
+    {
+        player.WithId(Items.Count == 0 ? 1 : Items.Max(p => p.Id.Value) + 1);
+        Items.Add(player);
+        database.RecordChange();
+        return Task.CompletedTask;
+    }
 }
 
-internal sealed class FakeTagRepository : ITagRepository
+internal sealed class FakeTagRepository(FakeDatabase database) : ITagRepository
 {
+    /// <summary>タグのマスタ（テストの準備で直接入れたものは、保存済みとして扱う）。</summary>
     public List<Tag> Items { get; } = [];
 
     public Task<IReadOnlyList<Tag>> ListAsync(CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<Tag>>([.. Items]);
+
+    public Task<Tag?> FindAsync(TagId id, CancellationToken cancellationToken) => Task.FromResult(Items.SingleOrDefault(t => t.Id == id));
+
+    public Task AddAsync(Tag tag, CancellationToken cancellationToken)
+    {
+        tag.WithId(Items.Count == 0 ? 1 : Items.Max(t => t.Id.Value) + 1);
+        Items.Add(tag);
+        database.RecordChange();
+        return Task.CompletedTask;
+    }
 }
 
 internal sealed class FakeMyPredictionRepository(FakeDatabase database) : IMyPredictionRepository

@@ -175,7 +175,7 @@ public sealed class SaveMatchReview(
             var tag = masterTags.FirstOrDefault(t => t.Id == input.TagId);
             if (tag is null)
             {
-                return ApplicationErrors.TagNotFound;
+                return ApplicationErrors.TagNotInMaster;
             }
 
             if (!ReviewTagRule.CanAttach(tag, existing))

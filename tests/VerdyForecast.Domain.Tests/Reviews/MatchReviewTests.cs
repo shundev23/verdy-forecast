@@ -408,7 +408,7 @@ public class MatchReviewTests
     [Fact]
     public void UpdateAutomaticMvp_ShirtNumberTied_SmallerPlayerIdWins()
     {
-        // 背番号まで同じなのは名簿の誤りだが、結果が毎回同じになるよう、ID の小さい選手にする。
+        // 背番号まで同じ（退団した選手の番号を使ったときなど）でも、結果が毎回同じになるよう、ID の小さい選手にする。
         // 入れた順番で決まっていないことを確かめるため、ID の大きい選手から入れる
         var review = MatchReview.Start(_matchId);
         review.RecordAppearance(Make.AppearanceOf(_player2, minutes: 90));

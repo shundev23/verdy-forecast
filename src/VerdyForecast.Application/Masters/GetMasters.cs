@@ -28,7 +28,8 @@ public sealed record MastersView(IReadOnlyList<MasterPlayer> Players, IReadOnlyL
 
 /// <summary>
 /// 画面 S6（マスタ管理）に、選手名簿と戦術タグの一覧を出す（作業指示書 3-2d）。読むだけで、何も書き込まない。
-/// 失敗しない（まだ何も登録していなければ、空の一覧を返す）。登録と変更のユースケースは 3-2e で作る。
+/// 失敗しない（まだ何も登録していなければ、空の一覧を返す）。登録と変更は、同じ名前空間の <see cref="RegisterPlayer"/>、<see cref="ChangePlayer"/>、
+/// <see cref="CreateTag"/>、<see cref="ChangeTag"/>（3-2e）。
 /// </summary>
 public sealed class GetMasters(IPlayerRepository players, ITagRepository tags)
 {

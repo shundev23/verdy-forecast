@@ -43,6 +43,8 @@ internal sealed class Harness
         Publisher = new(Database);
         Matches = new(Database);
         Teams = new(Database);
+        Players = new(Database);
+        Tags = new(Database);
         Predictions = new(Database);
         Reviews = new(Database);
         AuditLog = new(Database);
@@ -65,9 +67,9 @@ internal sealed class Harness
 
     public FakeTeamRepository Teams { get; }
 
-    public FakePlayerRepository Players { get; } = new();
+    public FakePlayerRepository Players { get; }
 
-    public FakeTagRepository Tags { get; } = new();
+    public FakeTagRepository Tags { get; }
 
     public FakeMyPredictionRepository Predictions { get; }
 
@@ -157,6 +159,14 @@ internal sealed class Harness
     public GetMatchReview GetMatchReview() => new(Matches, Teams, Players, Tags, Reviews, VerdySettings);
 
     public GetMasters GetMasters() => new(Players, Tags);
+
+    public RegisterPlayer RegisterPlayer() => new(Players, Database);
+
+    public ChangePlayer ChangePlayer() => new(Players, Database);
+
+    public CreateTag CreateTag() => new(Tags, Database);
+
+    public ChangeTag ChangeTag() => new(Tags, Database);
 
     public ListMatches ListMatches() => new(Matches, Teams, Predictions, Reviews, Players, VerdySettings, Clock);
 
