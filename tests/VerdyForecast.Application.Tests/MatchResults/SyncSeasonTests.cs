@@ -184,6 +184,60 @@ public class SyncSeasonTests
         harness.Database.SaveCount.ShouldBe(0);
     }
 
+    [Theory]
+    [InlineData("ratings")]
+    [InlineData("forecast")]
+    [InlineData("evaluation")]
+    public async Task Execute_OnlyOneLaterStageChanges_SavesOnce(string stage)
+    {
+        // どれか1つの段階の結果だけが変わっても、保存する（どの段階の変更も、保存の条件から落とさない）。
+        // 保存してある、その段階の記録だけを消すと、もう一度呼んだときに、その段階だけが変わる
+        var harness = CreateHarness();
+        AddSeason(harness, includeVerdy: true);
+        (await harness.SyncSeason().ExecuteAsync(_season, Ct)).ShouldSucceed();
+        switch (stage)
+        {
+            case "ratings":
+                harness.TeamRatings.Items.Clear();
+                break;
+            case "forecast":
+                harness.Forecasts.Items.Clear();
+                break;
+            default:
+                harness.Evaluations.Items.Clear();
+                break;
+        }
+
+        harness.ResetSaveCount();
+
+        var sync = (await harness.SyncSeason().ExecuteAsync(_season, Ct)).ShouldSucceed();
+
+        (sync.Import.Outcome, sync.Ratings!.Outcome, sync.Forecast!.Outcome, sync.Evaluation!.Outcome).ShouldBe((
+            StageOutcome.Unchanged,
+            stage == "ratings" ? StageOutcome.Changed : StageOutcome.Unchanged,
+            stage == "forecast" ? StageOutcome.Changed : StageOutcome.Unchanged,
+            stage == "evaluation" ? StageOutcome.Changed : StageOutcome.Unchanged));
+        harness.Database.SaveCount.ShouldBe(1);
+        harness.Database.UnsavedChanges.ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task Execute_VerdyStillMissingAndNothingChanged_DoesNotSave()
+    {
+        // ヴェルディのチームがまだなく（予想と答え合わせを呼ばない）、取り込みもレーティングも変わらないときは、保存しない
+        var harness = CreateHarness(registerVerdy: false);
+        AddSeason(harness, includeVerdy: false);
+        (await harness.SyncSeason().ExecuteAsync(_season, Ct)).ShouldSucceed();
+        harness.ResetSaveCount();
+
+        var sync = (await harness.SyncSeason().ExecuteAsync(_season, Ct)).ShouldSucceed();
+
+        (sync.Import.Outcome, sync.Ratings!.Outcome, sync.Forecast, sync.Evaluation)
+            .ShouldBe((StageOutcome.Unchanged, StageOutcome.Unchanged, null, null));
+        harness.Database.SaveCount.ShouldBe(0);
+        harness.Database.UnsavedChanges.ShouldBe(0);
+    }
+
     [Fact]
     public async Task Execute_OnlyLaterStagesChange_SavesOnce()
     {

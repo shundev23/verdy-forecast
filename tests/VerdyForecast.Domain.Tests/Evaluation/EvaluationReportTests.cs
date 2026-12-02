@@ -122,6 +122,20 @@ public class EvaluationReportTests
     }
 
     [Fact]
+    public void Build_SeasonWithoutFinishedVerdyMatch_IsNotListed()
+    {
+        // 終わったヴェルディの試合があるシーズンだけを出す（作業指示書 3-2b-3）。ヴェルディの試合がまだ予定だけなら、
+        // ほかのチームの試合が終わっていても、そのシーズンは出さない（ヴェルディが J1 にいない過去のシーズンも同じ）
+        var scenario = ForecastScenario.Create();
+        scenario.AddFinished("2026", new DateTimeOffset(2026, 3, 1, 5, 0, 0, TimeSpan.Zero), ForecastScenario.Team2, ForecastScenario.Team3, 1, 0);
+        scenario.AddScheduled("2026", new DateTimeOffset(2026, 3, 7, 5, 0, 0, TimeSpan.Zero), _verdy, ForecastScenario.Team2);
+
+        var report = EvaluationReport.Build(scenario.History, _verdy, []);
+
+        report.Seasons.Select(s => s.Season).ShouldBe([Make.SeasonOf("2024"), Make.SeasonOf("2025")]);
+    }
+
+    [Fact]
     public void Build_NoFinishedVerdyMatch_HasNoSeasons()
     {
         Match[] schedule = [Make.ScheduledMatch(_verdy, ForecastScenario.Team2).WithId(1)];

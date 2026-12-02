@@ -78,8 +78,8 @@ PR ごとのチェックは、作業指示書でそのチェックを入れた P
 
 1. `dotnet test` と `npm run test` と `npx playwright test` が、全部成功することを確かめる。
 2. カバレッジを取って、合格基準と比べる（coverlet.MTP。`dotnet test --project tests/VerdyForecast.Domain.Tests --coverlet --coverlet-output-format cobertura --coverlet-include "[VerdyForecast.Domain]*"`。Application も同じ形で取る）。
-3. Domain のミューテーションテストを実行して、スコアを記録する（`tests/VerdyForecast.Domain.Tests` で `dotnet tool run dotnet-stryker`。設定は同じフォルダーの `stryker-config.json`。MTP 用のランナーはプレビュー機能で、並列で動かすと実行のたびに判定がぶれたので、並列数は1にしている。うまく動かないときは理由を記録する）。
-4. 生き残ったミューテーション（テストで見つけられなかったバグ）を見て、足りないテストを足す。Stryker の判定は、その書き換えを手でソースに入れて `dotnet test` を動かして確かめる（終わったら元に戻す）。テストを足さないもの（どんな入力でも結果が変わらない書き換え、届かないコード、結果の差が計算の誤差の範囲に収まる書き換え、日程の誤りのような正しくないデータでしか結果が変わらず仕様も向きを決めていない書き換え、例外のメッセージの文字）は、理由を記録に書く。
+3. Domain のミューテーションテストを実行して、スコアを記録する（`tests/VerdyForecast.Domain.Tests` で `dotnet tool run dotnet-stryker`。設定は同じフォルダーの `stryker-config.json`。MTP 用のランナーはプレビュー機能で、並列で動かすと実行のたびに判定がぶれたので、並列数は1にしている。うまく動かないときは理由を記録する。静的な値（`static readonly` のエラーの Code と Message など）は、MTP のランナーがテストのプロセスを使い回すため、最初に使ったときの状態のまま固まり、書き換えが正しく反映されない。並列数1でも、対象を絞っても、「検出」も「生き残り」も証拠にしない。スコアは、静的な値を除いた値と、静的な値の件数も書く）。
+4. 生き残ったミューテーション（テストで見つけられなかったバグ）を見て、足りないテストを足す。静的な値の書き換えは、Stryker の判定を使わない。必ず見つけるテスト（エラーの Code と Message は `DomainErrorCatalogTests`、`Baselines.Uniform` は `BaselinesTests`、ほかはその型のテスト）があることを確かめ、手でも確かめる（エラーは、全部の Code、全部の Message をそれぞれまとめて空にして、そのテストが落ちることを見る。ほかは1件ずつソースに入れる）。ほかの書き換えの Stryker の判定は、その書き換えを手でソースに入れて `dotnet test` を動かして確かめる（終わったら元に戻す）。テストを足さないもの（どんな入力でも結果が変わらない書き換え、届かないコード、結果の差が計算の誤差の範囲に収まる書き換え、日程の誤りのような正しくないデータでしか結果が変わらず仕様も向きを決めていない書き換え、例外のメッセージの文字）は、理由を記録に書く。
 
 ### 5.2 依存ルール（担当: 自動（CI））
 
