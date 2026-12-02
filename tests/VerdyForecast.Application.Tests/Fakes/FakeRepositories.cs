@@ -16,6 +16,9 @@ internal sealed class FakeMatchRepository(FakeDatabase database) : IMatchReposit
 
     public List<Match> Items { get; } = [];
 
+    /// <summary>試合を読んだ回数（何かを読む前に断ることを確かめるため。3-3）。</summary>
+    public int ReadCalls { get; private set; }
+
     public Match Seed(Match match)
     {
         Items.Add(match);
@@ -30,17 +33,27 @@ internal sealed class FakeMatchRepository(FakeDatabase database) : IMatchReposit
         return match;
     }
 
-    public Task<Match?> FindAsync(MatchId id, CancellationToken cancellationToken) =>
-        Task.FromResult(Items.SingleOrDefault(m => m.Id == id));
+    public Task<Match?> FindAsync(MatchId id, CancellationToken cancellationToken)
+    {
+        ReadCalls++;
+        return Task.FromResult(Items.SingleOrDefault(m => m.Id == id));
+    }
 
-    public Task<Match?> FindByExternalIdAsync(ExternalId externalId, CancellationToken cancellationToken) =>
-        Task.FromResult(FindByExternalId(externalId));
+    public Task<Match?> FindByExternalIdAsync(ExternalId externalId, CancellationToken cancellationToken)
+    {
+        ReadCalls++;
+        return Task.FromResult(FindByExternalId(externalId));
+    }
 
     /// <summary>取得元での ID で探す（テストで確かめるときに使う、待たずに返す版）。</summary>
     public Match? FindByExternalId(ExternalId externalId) =>
         _externalIds.TryGetValue(externalId, out var id) ? Items.SingleOrDefault(m => m.Id == id) : null;
 
-    public Task<IReadOnlyList<Match>> ListAsync(CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<Match>>([.. Items]);
+    public Task<IReadOnlyList<Match>> ListAsync(CancellationToken cancellationToken)
+    {
+        ReadCalls++;
+        return Task.FromResult<IReadOnlyList<Match>>([.. Items]);
+    }
 
     public Task AddAsync(Match match, ExternalId externalId, CancellationToken cancellationToken)
     {
@@ -120,9 +133,20 @@ internal sealed class FakeTagRepository(FakeDatabase database) : ITagRepository
     /// <summary>タグのマスタ（テストの準備で直接入れたものは、保存済みとして扱う）。</summary>
     public List<Tag> Items { get; } = [];
 
-    public Task<IReadOnlyList<Tag>> ListAsync(CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<Tag>>([.. Items]);
+    /// <summary>タグを読んだ回数（何かを読む前に断ることを確かめるため。3-3）。</summary>
+    public int ReadCalls { get; private set; }
 
-    public Task<Tag?> FindAsync(TagId id, CancellationToken cancellationToken) => Task.FromResult(Items.SingleOrDefault(t => t.Id == id));
+    public Task<IReadOnlyList<Tag>> ListAsync(CancellationToken cancellationToken)
+    {
+        ReadCalls++;
+        return Task.FromResult<IReadOnlyList<Tag>>([.. Items]);
+    }
+
+    public Task<Tag?> FindAsync(TagId id, CancellationToken cancellationToken)
+    {
+        ReadCalls++;
+        return Task.FromResult(Items.SingleOrDefault(t => t.Id == id));
+    }
 
     public Task AddAsync(Tag tag, CancellationToken cancellationToken)
     {

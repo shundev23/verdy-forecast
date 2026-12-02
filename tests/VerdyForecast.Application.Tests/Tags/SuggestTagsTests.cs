@@ -1,6 +1,7 @@
 using VerdyForecast.Application.Ports;
 using VerdyForecast.Application.Tests.TestSupport;
 using VerdyForecast.Domain.Common;
+using VerdyForecast.Domain.Reviews;
 using VerdyForecast.Domain.Tags;
 
 namespace VerdyForecast.Application.Tests.Tags;
@@ -19,11 +20,14 @@ public class SuggestTagsTests
         var harness = HarnessWithTags();
         harness.Suggester.Response = Phrases("CK", "ハイプレス");
 
-        var result = await harness.SuggestTags().ExecuteAsync("前半はハイプレスが効いたが、CK から失点した。", Ct);
+        // メモは、前後の空白や改行も含めて、書いたとおりに送る（作業指示書 D10）
+        var memo = "  前半はハイプレスが効いたが、\r\nCK から失点した。\n";
+
+        var result = (await harness.SuggestTags().ExecuteAsync(memo, Ct)).ShouldSucceed();
 
         result.TagIds.ShouldBe([new TagId(1), new TagId(2)]);
         result.SuggesterAvailable.ShouldBeTrue();
-        harness.Suggester.ReceivedMemos.ShouldBe(["前半はハイプレスが効いたが、CK から失点した。"]);
+        harness.Suggester.ReceivedMemos.ShouldBe([memo]);
     }
 
     [Fact]
@@ -32,7 +36,7 @@ public class SuggestTagsTests
         var harness = HarnessWithTags();
         harness.Suggester.Response = Phrases("後ろからのビルドアップ");
 
-        var result = await harness.SuggestTags().ExecuteAsync("後ろからのビルドアップが安定した。", Ct);
+        var result = (await harness.SuggestTags().ExecuteAsync("後ろからのビルドアップが安定した。", Ct)).ShouldSucceed();
 
         result.TagIds.ShouldBe([new TagId(3)]);
     }
@@ -44,7 +48,7 @@ public class SuggestTagsTests
         var harness = HarnessWithTags();
         harness.Suggester.Response = Phrases("<script>alert(1)</script>", "新しい戦術", string.Empty);
 
-        var result = await harness.SuggestTags().ExecuteAsync("知らない言葉だけのメモ。", Ct);
+        var result = (await harness.SuggestTags().ExecuteAsync("知らない言葉だけのメモ。", Ct)).ShouldSucceed();
 
         result.TagIds.ShouldBeEmpty();
         result.SuggesterAvailable.ShouldBeTrue();
@@ -56,7 +60,7 @@ public class SuggestTagsTests
         var harness = HarnessWithTags();
         harness.Suggester.Response = Phrases(null!, "プレス");
 
-        var result = await harness.SuggestTags().ExecuteAsync("プレスがはまった。", Ct);
+        var result = (await harness.SuggestTags().ExecuteAsync("プレスがはまった。", Ct)).ShouldSucceed();
 
         result.TagIds.ShouldBe([new TagId(1)]);
     }
@@ -68,7 +72,7 @@ public class SuggestTagsTests
         var harness = HarnessWithTags();
         harness.Suggester.Response = Phrases("\uD800", "x\uFFFE", "ハイプレス");
 
-        var result = await harness.SuggestTags().ExecuteAsync("ハイプレスがはまった。", Ct);
+        var result = (await harness.SuggestTags().ExecuteAsync("ハイプレスがはまった。", Ct)).ShouldSucceed();
 
         result.TagIds.ShouldBe([new TagId(1)]);
         result.SuggesterAvailable.ShouldBeTrue();
@@ -80,7 +84,7 @@ public class SuggestTagsTests
         var harness = HarnessWithTags();
         harness.Suggester.Response = Phrases("古いやり方");
 
-        var result = await harness.SuggestTags().ExecuteAsync("古いやり方に戻った。", Ct);
+        var result = (await harness.SuggestTags().ExecuteAsync("古いやり方に戻った。", Ct)).ShouldSucceed();
 
         result.TagIds.ShouldBeEmpty();
     }
@@ -91,7 +95,7 @@ public class SuggestTagsTests
         var harness = HarnessWithTags();
         harness.Suggester.Response = Result.Failure<IReadOnlyList<string>>(PortErrors.TagSuggesterUnavailable);
 
-        var result = await harness.SuggestTags().ExecuteAsync("プレスがはまった。", Ct);
+        var result = (await harness.SuggestTags().ExecuteAsync("プレスがはまった。", Ct)).ShouldSucceed();
 
         result.TagIds.ShouldBeEmpty();
         result.SuggesterAvailable.ShouldBeFalse();
@@ -106,10 +110,34 @@ public class SuggestTagsTests
         var harness = HarnessWithTags();
         harness.Suggester.Response = Phrases("プレス");
 
-        var result = await harness.SuggestTags().ExecuteAsync(memo, Ct);
+        var result = (await harness.SuggestTags().ExecuteAsync(memo, Ct)).ShouldSucceed();
 
         result.TagIds.ShouldBeEmpty();
         result.SuggesterAvailable.ShouldBeTrue();
+        harness.Suggester.ReceivedMemos.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task Execute_MemoAtMaxLength_CallsSuggester()
+    {
+        var harness = HarnessWithTags();
+        var memo = new string('あ', 2000);
+
+        (await harness.SuggestTags().ExecuteAsync(memo, Ct)).ShouldSucceed();
+
+        harness.Suggester.ReceivedMemos.ShouldBe([memo]);
+    }
+
+    [Theory]
+    [InlineData('あ')]
+    [InlineData(' ')] // 空白だけでも、長すぎることを先に伝える（レビューの保存でも断られるため）
+    public async Task Execute_TooLongMemo_FailsWithoutCallingSuggester(char character)
+    {
+        // レビューの保存と同じ決まり（2,000文字まで。作業指示書 D10）。AI Language の1つの文書の上限より長いものを送らない
+        var harness = HarnessWithTags();
+
+        (await harness.SuggestTags().ExecuteAsync(new string(character, 2001), Ct)).ShouldFailWith(ReviewErrors.MemoTooLong);
+
         harness.Suggester.ReceivedMemos.ShouldBeEmpty();
     }
 

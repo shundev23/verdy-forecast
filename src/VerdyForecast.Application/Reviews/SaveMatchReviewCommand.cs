@@ -8,14 +8,14 @@ namespace VerdyForecast.Application.Reviews;
 /// <summary>
 /// 試合後のレビューの入力（画面 S3）。毎回レビューの全体を送り、入っていないもの（出場の記録、最終点、タグ）は消したとみなす。
 /// メモとスタッツも、null なら保存してあるものを消す（スタッツは、どの項目も空のときも消す）。
-/// 一覧は null にしない（空の一覧にする。入力の形の検証は作業指示書 3-3）。
+/// 一覧、一覧の要素、スタッツの両チームの値は null にしない（空の一覧にする。null なら input.invalid。作業指示書 3-3）。
 /// </summary>
 /// <param name="MatchId">試合。</param>
 /// <param name="Appearances">出場した選手の記録。</param>
 /// <param name="FinalRatings">自分が付けた最終点（付けた選手だけ）。参考点は保存のときに計算する。</param>
 /// <param name="ManualMvp">手で選んだ MVP。null なら自動で決める（作業指示書 D7）。</param>
 /// <param name="Tags">付けた戦術タグ。</param>
-/// <param name="Memo">メモ。null なら空にする。</param>
+/// <param name="Memo">メモ（2,000文字まで。作業指示書 D10）。null なら空にする。</param>
 /// <param name="Stats">スタッツ。null か、どの項目も空なら、入れていない状態にする（保存してあるスタッツも消す）。</param>
 public sealed record SaveMatchReviewCommand(
     MatchId MatchId,

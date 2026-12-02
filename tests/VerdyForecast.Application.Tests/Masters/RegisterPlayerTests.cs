@@ -65,6 +65,18 @@ public class RegisterPlayerTests
     }
 
     [Fact]
+    public async Task Execute_NameWithInvisibleCharacter_FailsAndAddsNothing()
+    {
+        // 画面 S6 の名前には、見えない文字と壊れた文字は使えない（Domain の MasterText。作業指示書 3-3）
+        var harness = HarnessWithRoster();
+
+        var result = await harness.RegisterPlayer().ExecuteAsync(new RegisterPlayerCommand("新しい" + (char)0x200B + "選手", 9, Position.Forward, true), Ct);
+
+        result.ShouldFailWith(CommonErrors.NameInvalidCharacter);
+        ShouldHaveAddedNothing(harness);
+    }
+
+    [Fact]
     public async Task Execute_UndefinedPosition_ThrowsBeforeAdding()
     {
         // 定義されていないポジションは、プログラムの誤り

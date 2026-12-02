@@ -1,4 +1,5 @@
 using System.Text;
+using VerdyForecast.Domain.Common;
 
 namespace VerdyForecast.Domain.Tags;
 
@@ -21,7 +22,7 @@ internal static class TagText
 
     /// <summary>
     /// そろえた語句（<see cref="Normalize"/> の結果）に、その言葉が含まれているか。
-    /// 置き換え文字を含む言葉（正規化できない文字が入った名前やキーワード）は、どの語句とも一致させない
+    /// 置き換え文字を含む言葉（正規化できない文字が入った名前。キーワードには TagKeywords が入れさせない）は、どの語句とも一致させない
     /// （置き換えた文字どうしが一致して、壊れた語句を何でも拾わないように）。
     /// </summary>
     public static bool Contains(string normalizedPhrase, string word)
@@ -38,13 +39,9 @@ internal static class TagText
         // 対になっていないサロゲートは、EnumerateRunes が置き換え文字にして返す
         foreach (var rune in value.EnumerateRunes())
         {
-            builder.Append((IsNoncharacter(rune.Value) ? Rune.ReplacementChar : rune).ToString());
+            builder.Append((MasterText.IsNoncharacter(rune.Value) ? Rune.ReplacementChar : rune).ToString());
         }
 
         return builder.ToString();
     }
-
-    // Unicode の非文字（U+FDD0〜U+FDEF と、各面の最後の2つ。U+FFFE、U+FFFF、U+1FFFE、…、U+10FFFF）
-    private static bool IsNoncharacter(int codePoint) =>
-        codePoint is >= 0xFDD0 and <= 0xFDEF || (codePoint & 0xFFFE) == 0xFFFE;
 }

@@ -1,3 +1,4 @@
+using System.Globalization;
 using VerdyForecast.Domain.Reviews;
 using VerdyForecast.Domain.Tests.TestSupport;
 
@@ -51,24 +52,75 @@ public class TeamMatchStatsTests
         TeamMatchStats.Create(possession, null, null, null, null, null).ShouldFailWith(ReviewErrors.PossessionOutOfRange);
 
     [Fact]
-    public void Create_NegativeShots_FailsWithNegativeValue() =>
-        TeamMatchStats.Create(null, -1, null, null, null, null).ShouldFailWith(ReviewErrors.NegativeStatsValue);
+    public void Create_NegativeShots_FailsWithOutOfRange() =>
+        TeamMatchStats.Create(null, -1, null, null, null, null).ShouldFailWith(ReviewErrors.StatsValueOutOfRange);
 
     [Fact]
-    public void Create_NegativeShotsOnTarget_FailsWithNegativeValue() =>
-        TeamMatchStats.Create(null, null, -1, null, null, null).ShouldFailWith(ReviewErrors.NegativeStatsValue);
+    public void Create_NegativeShotsOnTarget_FailsWithOutOfRange() =>
+        TeamMatchStats.Create(null, null, -1, null, null, null).ShouldFailWith(ReviewErrors.StatsValueOutOfRange);
 
     [Fact]
-    public void Create_NegativeCornerKicks_FailsWithNegativeValue() =>
-        TeamMatchStats.Create(null, null, null, -1, null, null).ShouldFailWith(ReviewErrors.NegativeStatsValue);
+    public void Create_NegativeCornerKicks_FailsWithOutOfRange() =>
+        TeamMatchStats.Create(null, null, null, -1, null, null).ShouldFailWith(ReviewErrors.StatsValueOutOfRange);
 
     [Fact]
-    public void Create_NegativeDistance_FailsWithNegativeValue() =>
-        TeamMatchStats.Create(null, null, null, null, -0.1m, null).ShouldFailWith(ReviewErrors.NegativeStatsValue);
+    public void Create_NegativeDistance_FailsWithOutOfRange() =>
+        TeamMatchStats.Create(null, null, null, null, -0.001m, null).ShouldFailWith(ReviewErrors.StatsValueOutOfRange);
 
     [Fact]
-    public void Create_NegativeSprints_FailsWithNegativeValue() =>
-        TeamMatchStats.Create(null, null, null, null, null, -1).ShouldFailWith(ReviewErrors.NegativeStatsValue);
+    public void Create_NegativeSprints_FailsWithOutOfRange() =>
+        TeamMatchStats.Create(null, null, null, null, null, -1).ShouldFailWith(ReviewErrors.StatsValueOutOfRange);
+
+    // ---- 上限（入れ間違いを止めるための値。作業指示書 3-3） ----
+
+    [Fact]
+    public void Create_ValuesAtUpperLimits_Succeeds() =>
+        TeamMatchStats.Create(null, 99, 99, 99, 200m, 999).ShouldSucceed();
+
+    [Fact]
+    public void Create_ShotsOverLimit_FailsWithOutOfRange() =>
+        TeamMatchStats.Create(null, 100, null, null, null, null).ShouldFailWith(ReviewErrors.StatsValueOutOfRange);
+
+    [Fact]
+    public void Create_ShotsOnTargetOverLimitWithoutShots_FailsWithOutOfRange() =>
+        // シュートの数を入れていないと「シュートの数以下」の決まりで止まらないので、枠内シュートにも上限が要る
+        TeamMatchStats.Create(null, null, 100, null, null, null).ShouldFailWith(ReviewErrors.StatsValueOutOfRange);
+
+    [Fact]
+    public void Create_CornerKicksOverLimit_FailsWithOutOfRange() =>
+        TeamMatchStats.Create(null, null, null, 100, null, null).ShouldFailWith(ReviewErrors.StatsValueOutOfRange);
+
+    [Fact]
+    public void Create_DistanceOverLimit_FailsWithOutOfRange() =>
+        TeamMatchStats.Create(null, null, null, null, 200.001m, null).ShouldFailWith(ReviewErrors.StatsValueOutOfRange);
+
+    [Fact]
+    public void Create_SprintsOverLimit_FailsWithOutOfRange() =>
+        TeamMatchStats.Create(null, null, null, null, null, 1000).ShouldFailWith(ReviewErrors.StatsValueOutOfRange);
+
+    // ---- 走行距離の刻み（小数第3位まで。値で確かめる） ----
+
+    [Theory]
+    [InlineData("115.123")]
+    [InlineData("0.001")]
+    [InlineData("115.2000")] // 小数の桁数だけが多い値も通す
+    public void Create_DistanceOnStep_Succeeds(string distance) =>
+        TeamMatchStats.Create(null, null, null, null, decimal.Parse(distance, CultureInfo.InvariantCulture), null).ShouldSucceed();
+
+    [Theory]
+    [InlineData("115.1235")]
+    [InlineData("0.0005")]
+    public void Create_DistanceOffStep_FailsWithInvalidStep(string distance) =>
+        TeamMatchStats.Create(null, null, null, null, decimal.Parse(distance, CultureInfo.InvariantCulture), null)
+            .ShouldFailWith(ReviewErrors.DistanceInvalidStep);
+
+    [Fact]
+    public void Create_DistanceWithTrailingZeros_EqualsSameValue()
+    {
+        // 小数の桁数が違っても同じ値なら同じスタッツ（DB の decimal の列で桁がそろっても、保存し直したときに「変わった」にならない）
+        TeamMatchStats.Create(null, null, null, null, 115.2000m, null).ShouldSucceed()
+            .ShouldBe(TeamMatchStats.Create(null, null, null, null, 115.2m, null).ShouldSucceed());
+    }
 
     [Fact]
     public void Create_ShotsOnTargetEqualToShots_Succeeds() =>

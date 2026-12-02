@@ -285,6 +285,33 @@ public class SaveMatchReviewTests
         harness.AuditLog.Entries.ShouldHaveSingleItem().ChangedItems.ShouldBe([AuditItem.Memo]);
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    public async Task Execute_RemoveMemo_AuditsOnlyMemo(string? memo)
+    {
+        // メモは、null か空なら、保存してあるメモを消す
+        var harness = await HarnessWithSavedReview();
+
+        var result = await harness.SaveMatchReview().ExecuteAsync(FullCommand() with { Memo = memo }, Ct);
+
+        result.ShouldSucceed().ShouldBe(SaveKind.Changed);
+        harness.Reviews.Items.Single().Memo.ShouldBe(string.Empty);
+        harness.AuditLog.Entries.ShouldHaveSingleItem().ChangedItems.ShouldBe([AuditItem.Memo]);
+    }
+
+    [Fact]
+    public async Task Execute_MemoWithSurroundingWhiteSpace_IsSavedAsWritten()
+    {
+        // メモは、前後の空白や改行も、書いたとおりに残す（作業指示書 D10）
+        var harness = await HarnessWithSavedReview();
+        var memo = "  後半は押し込まれた。\r\n";
+
+        (await harness.SaveMatchReview().ExecuteAsync(FullCommand() with { Memo = memo }, Ct)).ShouldSucceed().ShouldBe(SaveKind.Changed);
+
+        harness.Reviews.Items.Single().Memo.ShouldBe(memo);
+    }
+
     [Fact]
     public async Task Execute_RemoveStats_AuditsOnlyStats()
     {
@@ -365,6 +392,25 @@ public class SaveMatchReviewTests
         result.ShouldSucceed().ShouldBe(SaveKind.Changed);
         harness.Reviews.Items.Single().Ratings.Single(r => r.PlayerId == _player1).Reference.ShouldBe(Make.RatingOf(7.0m));
         harness.AuditLog.Entries.ShouldHaveSingleItem().ChangedItems.ShouldBe([AuditItem.Ratings]);
+    }
+
+    [Fact]
+    public async Task Execute_ScoreCorrectedBelowRecordedCounts_MemoChangeIsSaved()
+    {
+        // 出場の記録の数は、試合のスコアと照らし合わせない（作業指示書の「3-3 の方針で決めたこと」）。
+        // スコアがあとで 1-0 に訂正されて、記録の得点・アシスト・オウンゴールを下回っても、メモだけの直しは保存できる
+        var harness = HarnessWithFinishedMatch();
+        var command = Command(
+            appearances: [Make.AppearanceOf(1, ownGoals: 1), Make.AppearanceOf(2, goals: 2, assists: 2)],
+            memo: "試合の直後のメモ。");
+        (await harness.SaveMatchReview().ExecuteAsync(command, Ct)).ShouldSucceed();
+        harness.Matches.Items.Single().RecordResult(Score.Create(1, 0).ShouldSucceed()).ShouldSucceed();
+        harness.ResetSaveCount();
+
+        var result = await harness.SaveMatchReview().ExecuteAsync(command with { Memo = "見直したあとのメモ。" }, Ct);
+
+        result.ShouldSucceed().ShouldBe(SaveKind.Changed);
+        harness.Reviews.Items.Single().Memo.ShouldBe("見直したあとのメモ。");
     }
 
     [Fact]
@@ -524,7 +570,76 @@ public class SaveMatchReviewTests
     [Fact]
     public Task Execute_InvalidOpponentStats_FailsAndKeepsSavedReview() => ShouldFailAndKeepSavedReview(
         ChangedCommand() with { Stats = new MatchStatsInput(Make.TeamStatsOf(), Make.TeamStatsOf(cornerKicks: -1)) },
-        ReviewErrors.NegativeStatsValue);
+        ReviewErrors.StatsValueOutOfRange);
+
+    [Fact]
+    public Task Execute_StatsOverLimit_FailsAndKeepsSavedReview() => ShouldFailAndKeepSavedReview(
+        ChangedCommand() with { Stats = new MatchStatsInput(Make.TeamStatsOf(sprints: 1000), Make.TeamStatsOf()) },
+        ReviewErrors.StatsValueOutOfRange);
+
+    [Fact]
+    public Task Execute_AppearanceCountOverLimit_FailsAndKeepsSavedReview() => ShouldFailAndKeepSavedReview(
+        ChangedCommand() with { Appearances = [Make.AppearanceOf(1), Make.AppearanceOf(2, goals: 11)] },
+        ReviewErrors.CountOutOfRange);
+
+    [Fact]
+    public Task Execute_TooLongMemo_FailsAndKeepsSavedReview() => ShouldFailAndKeepSavedReview(
+        // メモは2,000文字まで（作業指示書 D10）
+        ChangedCommand() with { Memo = new string('あ', 2001) },
+        ReviewErrors.MemoTooLong);
+
+    [Fact]
+    public async Task Execute_MemoAtMaxLength_IsSaved()
+    {
+        var harness = await HarnessWithSavedReview();
+        var memo = new string('あ', 2000);
+
+        (await harness.SaveMatchReview().ExecuteAsync(FullCommand() with { Memo = memo }, Ct)).ShouldSucceed().ShouldBe(SaveKind.Changed);
+
+        harness.Reviews.Items.Single().Memo.ShouldBe(memo);
+        ShouldBeSavedOnce(harness);
+    }
+
+    // ---- 入力の形（作業指示書 3-3）。一覧、入れ子の入力、一覧の要素の null は、何かを読む前に input.invalid にする ----
+    // （API の入口の JSON の設定では、一覧の要素の null を断れないため）
+
+    [Theory]
+    [InlineData("出場の記録の一覧")]
+    [InlineData("出場の記録の要素")]
+    [InlineData("最終点の一覧")]
+    [InlineData("最終点の要素")]
+    [InlineData("タグの一覧")]
+    [InlineData("タグの要素")]
+    [InlineData("ヴェルディのスタッツ")]
+    [InlineData("相手のスタッツ")]
+    public async Task Execute_NullInInput_FailsWithInvalidInputBeforeReadingAnything(string nullPart)
+    {
+        // 試合も登録していないので、読んでいれば match.notFound になる
+        var harness = new Harness();
+
+        (await harness.SaveMatchReview().ExecuteAsync(CommandWithNull(nullPart), Ct)).ShouldFailWith(ApplicationErrors.InvalidInput);
+
+        harness.Matches.ReadCalls.ShouldBe(0);
+        ShouldHaveSavedNothing(harness);
+    }
+
+    [Fact]
+    public Task Execute_NullAppearance_FailsAndKeepsSavedReview() => ShouldFailAndKeepSavedReview(
+        CommandWithNull("出場の記録の要素"),
+        ApplicationErrors.InvalidInput);
+
+    [Fact]
+    public async Task Execute_UndefinedTagSourceForUnknownMatch_ThrowsBeforeReading()
+    {
+        // 定義されていない値は、試合を読む前に例外にする（読んでいれば match.notFound になる）
+        var harness = new Harness();
+        var command = FullCommand() with { Tags = [new ReviewTagInput(_setPieceGoal, (TagSource)99)] };
+
+        (await Should.ThrowAsync<ArgumentOutOfRangeException>(() => harness.SaveMatchReview().ExecuteAsync(command, Ct)))
+            .ParamName.ShouldBe("command");
+
+        harness.Matches.ReadCalls.ShouldBe(0);
+    }
 
     [Fact]
     public Task Execute_PossessionNotTotal100_FailsAndKeepsSavedReview() => ShouldFailAndKeepSavedReview(
@@ -537,7 +652,7 @@ public class SaveMatchReviewTests
         // 定義されていない値は、プログラムの誤りなので例外。ほかの変更も入らない
         var harness = await HarnessWithSavedReview();
         var before = ReviewState.Of(harness.Reviews.Items.Single());
-        var command = ChangedCommand() with { Tags = [new ReviewTagInput(_setPieceGoal, (TagSource)99)] };
+        var command = ChangedCommand() with { Tags = [new ReviewTagInput(_pressing, TagSource.Suggested), new ReviewTagInput(_setPieceGoal, (TagSource)99)] };
 
         (await Should.ThrowAsync<ArgumentOutOfRangeException>(() => harness.SaveMatchReview().ExecuteAsync(command, Ct)))
             .ParamName.ShouldBe("command");
@@ -601,6 +716,20 @@ public class SaveMatchReviewTests
         FinalRatings = [Make.FinalOf(1, 6.5m), Make.FinalOf(2, 8.0m)],
         Tags = [new ReviewTagInput(_pressing, TagSource.Suggested)],
         Memo = "変えたメモ。",
+    };
+
+    // FullCommand の一部を null にした入力（入力の形の誤り）
+    private static SaveMatchReviewCommand CommandWithNull(string nullPart) => nullPart switch
+    {
+        "出場の記録の一覧" => FullCommand() with { Appearances = null! },
+        "出場の記録の要素" => FullCommand() with { Appearances = [Make.AppearanceOf(1), null!] },
+        "最終点の一覧" => FullCommand() with { FinalRatings = null! },
+        "最終点の要素" => FullCommand() with { FinalRatings = [Make.FinalOf(1, 6.0m), null!] },
+        "タグの一覧" => FullCommand() with { Tags = null! },
+        "タグの要素" => FullCommand() with { Tags = [new ReviewTagInput(_pressing, TagSource.Suggested), null!] },
+        "ヴェルディのスタッツ" => FullCommand() with { Stats = new MatchStatsInput(null!, Make.TeamStatsOf()) },
+        "相手のスタッツ" => FullCommand() with { Stats = new MatchStatsInput(Make.TeamStatsOf(), null!) },
+        _ => throw new ArgumentOutOfRangeException(nameof(nullPart), nullPart, "テストの入力の誤りです。"),
     };
 
     private static SaveMatchReviewCommand Command(

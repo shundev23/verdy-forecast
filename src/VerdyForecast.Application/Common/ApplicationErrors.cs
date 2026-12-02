@@ -36,6 +36,13 @@ public static class ApplicationErrors
     /// <summary>使用中でないタグは、すでに付いているレビューに残すことはできるが、新しく付けることはできない。</summary>
     public static readonly DomainError TagInactive = new("tag.inactive", "使用中でない戦術タグは、新しく付けられません。");
 
+    /// <summary>
+    /// 書き込みの入力の形が正しくない（一覧、入れ子の入力、一覧の要素が null。作業指示書 3-3）。API の入口の JSON の設定では、一覧の要素の null を
+    /// 断れないため、ユースケースでも、何かを読む前に確かめる。入力そのものの null と、定義されていない列挙値は、プログラムの誤りとして例外にする
+    /// （列挙は、API の入口が、定義された名前を1つだけ受け付ける。作業指示書 5-5）。
+    /// </summary>
+    public static readonly DomainError InvalidInput = new("input.invalid", "入力の形が正しくありません（一覧、入れ子の項目、一覧の要素に null が入っています）。");
+
     // 試合結果の取り込み（3-2c）で、取り込まなかった項目の理由。取り込みの結果に入れてログに出す（API では返さない）
 
     /// <summary>取得元での状態が、どれにも当てはまらない試合（没収試合など）。</summary>

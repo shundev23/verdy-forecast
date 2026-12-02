@@ -41,7 +41,8 @@ public sealed class SaveMyPrediction(
     {
         ArgumentNullException.ThrowIfNull(command);
 
-        // 定義されていない3択は、プログラムの誤り（入力の形の検証は作業指示書 3-3）。何かを変える前に止める
+        // 定義されていない3択は、プログラムの誤り（API の入口が、定義された名前を1つだけ受け付ける。作業指示書 3-3 の 5-5 への申し送り）。
+        // 何かを変える前に止める
         if (!Enum.IsDefined(command.Choice))
         {
             throw new ArgumentOutOfRangeException(nameof(command), "定義されていない3択（TeamOutcome）が入っています。");

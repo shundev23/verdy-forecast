@@ -53,6 +53,41 @@ public class ListMatchesTests
         (await harness.ListMatches().ExecuteAsync(season: null, Ct)).ShouldFailWith(ApplicationErrors.VerdyNotRegistered);
     }
 
+    [Theory]
+    [InlineData("")]
+    [InlineData(" ")]
+    [InlineData("25")]
+    [InlineData("2026-28")]
+    [InlineData("1992")]
+    public async Task Execute_MalformedSeasonWithNoMatches_FailsWithInvalidSeason(string season)
+    {
+        // 形の正しくないシーズンは、何かを読む前に断る（試合がまだなくても null にしない。作業指示書 3-3）
+        var harness = new Harness(registerVerdy: false);
+
+        (await harness.ListMatches().ExecuteAsync(season, Ct)).ShouldFailWith(MatchErrors.InvalidSeason);
+        harness.Matches.ReadCalls.ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task Execute_MalformedSeasonWithoutVerdyTeam_FailsWithInvalidSeason()
+    {
+        // 設定の誤り（ヴェルディのチームがない）より先に、入力の誤りを伝える
+        var harness = new Harness(registerVerdy: false);
+        harness.SeedMatch(30, new DateTimeOffset(2024, 3, 1, 5, 0, 0, TimeSpan.Zero), Harness.Opponent, Harness.OtherTeam, (1, 1), "2024");
+
+        (await harness.ListMatches().ExecuteAsync("abc", Ct)).ShouldFailWith(MatchErrors.InvalidSeason);
+    }
+
+    [Fact]
+    public async Task Execute_SeasonWithSurroundingSpaces_IsTrimmed()
+    {
+        var harness = HarnessWithSchedule();
+
+        var view = (await harness.ListMatches().ExecuteAsync(" 2025 ", Ct)).ShouldSucceed().ShouldNotBeNull();
+
+        view.Season.ShouldBe(_season2025);
+    }
+
     [Fact]
     public async Task Execute_NoSeasonGiven_ShowsSeasonOfLatestFinishedMatch()
     {
@@ -112,7 +147,7 @@ public class ListMatchesTests
     {
         var harness = HarnessWithSchedule();
 
-        var view = (await harness.ListMatches().ExecuteAsync(_season2025, Ct)).ShouldSucceed().ShouldNotBeNull();
+        var view = (await harness.ListMatches().ExecuteAsync(_season2025.Value, Ct)).ShouldSucceed().ShouldNotBeNull();
 
         view.Season.ShouldBe(_season2025);
         view.Matches.Select(m => m.MatchId.Value).ShouldBe([1, 2]);
@@ -124,7 +159,7 @@ public class ListMatchesTests
         // ヴェルディの試合がないシーズン（Elo のためだけに取り込んだシーズンなど）は、失敗にせず空の一覧
         var harness = HarnessWithSchedule();
 
-        var view = (await harness.ListMatches().ExecuteAsync(_season2024, Ct)).ShouldSucceed().ShouldNotBeNull();
+        var view = (await harness.ListMatches().ExecuteAsync(_season2024.Value, Ct)).ShouldSucceed().ShouldNotBeNull();
 
         view.Season.ShouldBe(_season2024);
         view.Matches.ShouldBeEmpty();
@@ -252,7 +287,7 @@ public class ListMatchesTests
         (await harness.SaveMatchReview().ExecuteAsync(ReviewCommand(1, [Make.AppearanceOf(7), Make.AppearanceOf(8)], [Make.FinalOf(7, 7.0m)]), Ct)).ShouldSucceed();
         (await harness.SaveMatchReview().ExecuteAsync(ReviewCommand(2, [], [], memo: "メモだけ。"), Ct)).ShouldSucceed();
 
-        var view = (await harness.ListMatches().ExecuteAsync(_season2025, Ct)).ShouldSucceed().ShouldNotBeNull();
+        var view = (await harness.ListMatches().ExecuteAsync(_season2025.Value, Ct)).ShouldSucceed().ShouldNotBeNull();
 
         view.Matches.Single(m => m.MatchId.Value == 1).Review.ShouldBe(new MatchListReview(new MatchListMvp(new PlayerId(7), Make.NameOf("選手7"))));
         view.Matches.Single(m => m.MatchId.Value == 2).Review.ShouldBe(new MatchListReview(Mvp: null));
@@ -275,7 +310,7 @@ public class ListMatchesTests
         // 背番号の小さい選手7が自動の MVP。保存したあとに背番号を入れ替えたので、決め直すと選手8になる
         var harness = await HarnessWithStaleReviewAsync();
 
-        var view = (await harness.ListMatches().ExecuteAsync(_season2025, Ct)).ShouldSucceed().ShouldNotBeNull();
+        var view = (await harness.ListMatches().ExecuteAsync(_season2025.Value, Ct)).ShouldSucceed().ShouldNotBeNull();
 
         view.Matches.Single(m => m.MatchId.Value == 1).Review.ShouldBe(new MatchListReview(new MatchListMvp(new PlayerId(7), Make.NameOf("選手7"))));
     }
@@ -305,7 +340,7 @@ public class ListMatchesTests
         var before = (string.Join(" | ", review.Ratings), review.Mvp);
 
         (await harness.ListMatches().ExecuteAsync(season: null, Ct)).ShouldSucceed();
-        (await harness.ListMatches().ExecuteAsync(_season2025, Ct)).ShouldSucceed();
+        (await harness.ListMatches().ExecuteAsync(_season2025.Value, Ct)).ShouldSucceed();
 
         harness.Database.SaveCount.ShouldBe(0);
         harness.Database.UnsavedChanges.ShouldBe(0);
@@ -334,7 +369,7 @@ public class ListMatchesTests
         (await harness.SaveMatchReview().ExecuteAsync(ReviewCommand(1, [Make.AppearanceOf(7)], [Make.FinalOf(7, 7.0m)]), Ct)).ShouldSucceed();
         harness.Players.Items.Clear();
 
-        await Should.ThrowAsync<InvalidOperationException>(() => harness.ListMatches().ExecuteAsync(_season2025, Ct));
+        await Should.ThrowAsync<InvalidOperationException>(() => harness.ListMatches().ExecuteAsync(_season2025.Value, Ct));
     }
 
     private static Harness HarnessWithSchedule()

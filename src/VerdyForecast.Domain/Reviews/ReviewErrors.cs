@@ -11,7 +11,7 @@ public static class ReviewErrors
 
     public static readonly DomainError MinutesOutOfRange = new("appearance.minutesOutOfRange", "出場時間は1〜120分にしてください。");
 
-    public static readonly DomainError NegativeCount = new("appearance.negativeCount", "得点、アシスト、オウンゴールは0以上にしてください。");
+    public static readonly DomainError CountOutOfRange = new("appearance.countOutOfRange", "得点、アシスト、オウンゴールは、1人0〜10にしてください。");
 
     public static readonly DomainError YellowCardsOutOfRange = new("appearance.yellowCardsOutOfRange", "警告は0〜2枚にしてください。");
 
@@ -28,9 +28,15 @@ public static class ReviewErrors
 
     public static readonly DomainError PossessionOutOfRange = new("stats.possessionOutOfRange", "ボール支配率は0〜100%にしてください。");
 
-    public static readonly DomainError NegativeStatsValue = new("stats.negativeValue", "シュート、コーナーキック、走行距離、スプリントは0以上にしてください。");
+    public static readonly DomainError StatsValueOutOfRange =
+        new("stats.valueOutOfRange", "シュート、枠内シュート、コーナーキックは0〜99、スプリントは0〜999、走行距離は0〜200kmにしてください。");
+
+    public static readonly DomainError DistanceInvalidStep = new("stats.distanceInvalidStep", "走行距離は、小数第3位まで（0.001km刻み）にしてください。");
 
     public static readonly DomainError ShotsOnTargetExceedShots = new("stats.shotsOnTargetExceedShots", "枠内シュートは、シュートの数以下にしてください。");
 
     public static readonly DomainError PossessionNotTotal = new("stats.possessionNotTotal", "両チームのボール支配率を入れるときは、合計を100%にしてください。");
+
+    /// <summary>メモが長すぎる（<see cref="ReviewMemo"/>。作業指示書 D10）。</summary>
+    public static readonly DomainError MemoTooLong = new("review.memoTooLong", "メモは2,000文字以内にしてください。");
 }

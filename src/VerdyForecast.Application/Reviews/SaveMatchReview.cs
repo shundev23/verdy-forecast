@@ -30,6 +30,18 @@ public sealed class SaveMatchReview(
     {
         ArgumentNullException.ThrowIfNull(command);
 
+        if (!HasValidShape(command))
+        {
+            return Result.Failure<SaveKind>(ApplicationErrors.InvalidInput);
+        }
+
+        // 定義されていない選び方は、プログラムの誤り（API の入口が、定義された名前を1つだけ受け付ける。作業指示書 3-3 の 5-5 への申し送り）。
+        // 何かを読む前に止める
+        if (command.Tags.Any(t => !Enum.IsDefined(t.Source)))
+        {
+            throw new ArgumentOutOfRangeException(nameof(command), "定義されていないタグの選び方（TagSource）が入っています。");
+        }
+
         var match = await matches.FindAsync(command.MatchId, cancellationToken);
         if (match is null)
         {
@@ -82,6 +94,14 @@ public sealed class SaveMatchReview(
         return Result.Success(existing is null ? SaveKind.Created : SaveKind.Changed);
     }
 
+    // 一覧、入れ子の入力（スタッツの両チーム）、一覧の要素の null は、入力の形の誤り（作業指示書 3-3。API の入口の JSON の設定では、
+    // 一覧の要素の null を断れないため）
+    private static bool HasValidShape(SaveMatchReviewCommand command) =>
+        command.Appearances is not null && command.Appearances.All(a => a is not null)
+        && command.FinalRatings is not null && command.FinalRatings.All(r => r is not null)
+        && command.Tags is not null && command.Tags.All(t => t is not null)
+        && command.Stats is null or { Verdy: not null, Opponent: not null };
+
     // 入力を Domain の値に直して、レビューに入れられるかを確かめる（レビューはまだ変えない）
     private static Result<ValidInput> Validate(
         SaveMatchReviewCommand command,
@@ -89,12 +109,6 @@ public sealed class SaveMatchReview(
         IReadOnlyList<Tag> masterTags,
         MatchReview? existing)
     {
-        // 定義されていない選び方は、プログラムの誤り（入力の形の検証は作業指示書 3-3）。レビューを変える前に止める
-        if (command.Tags.Any(t => !Enum.IsDefined(t.Source)))
-        {
-            throw new ArgumentOutOfRangeException(nameof(command), "定義されていないタグの選び方（TagSource）が入っています。");
-        }
-
         var appearances = new List<PlayerAppearance>();
         foreach (var input in command.Appearances)
         {
@@ -157,7 +171,13 @@ public sealed class SaveMatchReview(
             return Result.Failure<ValidInput>(stats.Error);
         }
 
-        return Result.Success(new ValidInput(appearances, finals, command.ManualMvp, command.Tags, command.Memo, stats.Value));
+        var memo = ReviewMemo.Create(command.Memo);
+        if (memo.IsFailure)
+        {
+            return Result.Failure<ValidInput>(memo.Error);
+        }
+
+        return Result.Success(new ValidInput(appearances, finals, command.ManualMvp, command.Tags, memo.Value, stats.Value));
     }
 
     // マスタにあるタグだけ。使用中でないタグは、すでに付いているものだけ残せる（過去のレビューを保存し直せるように）。
@@ -282,7 +302,7 @@ public sealed class SaveMatchReview(
         List<(PlayerId PlayerId, RatingScore Score)> Finals,
         PlayerId? ManualMvp,
         IReadOnlyList<ReviewTagInput> Tags,
-        string? Memo,
+        ReviewMemo Memo,
         MatchStats? Stats);
 
     // 監査ログに残す「変わった項目」を出すための、変える前と後の中身（並びの違いは、変わったとみなさない）

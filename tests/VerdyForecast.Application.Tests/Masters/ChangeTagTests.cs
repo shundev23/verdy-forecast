@@ -134,6 +134,60 @@ public class ChangeTagTests
     }
 
     [Fact]
+    public async Task Execute_NameWithInvisibleCharacter_FailsAndKeepsTag()
+    {
+        // 画面 S6 の名前とキーワードには、見えない文字と壊れた文字は使えない（Domain の MasterText。作業指示書 3-3）
+        var harness = HarnessWithTags();
+        var tag = harness.Tags.Items.Single(t => t.Id.Value == 1);
+        var before = StateOf(tag);
+
+        var result = await harness.ChangeTag().ExecuteAsync(Command(1, "前線からの" + (char)0x200B + "プレス", ["プレス"], true), Ct);
+
+        result.ShouldFailWith(CommonErrors.NameInvalidCharacter);
+        StateOf(tag).ShouldBe(before);
+        ShouldHaveSavedNothing(harness);
+    }
+
+    [Fact]
+    public async Task Execute_KeywordWithInvisibleCharacter_FailsAndKeepsTag()
+    {
+        var harness = HarnessWithTags();
+        var tag = harness.Tags.Items.Single(t => t.Id.Value == 1);
+        var before = StateOf(tag);
+
+        // 名前も、同じ種類のほかのタグと重なっている。文字の決まりは名前の重なりより先に確かめるので、409 ではなく 400 になる（作業指示書 3-3）
+        var result = await harness.ChangeTag().ExecuteAsync(Command(1, "古いタグ", ["プレス" + (char)0xFEFF], true), Ct);
+
+        result.ShouldFailWith(TagErrors.KeywordInvalidCharacter);
+        StateOf(tag).ShouldBe(before);
+        ShouldHaveSavedNothing(harness);
+    }
+
+    [Fact]
+    public async Task Execute_NullKeywordsForUnknownTag_FailsWithInvalidInputBeforeReading()
+    {
+        // 入力の形の誤り（作業指示書 3-3）。タグを読む前に断る（読んでいれば tag.notFound になる）
+        var harness = HarnessWithTags();
+
+        (await harness.ChangeTag().ExecuteAsync(Command(99, "タグ", null!, true), Ct)).ShouldFailWith(ApplicationErrors.InvalidInput);
+
+        harness.Tags.ReadCalls.ShouldBe(0);
+        ShouldHaveSavedNothing(harness);
+    }
+
+    [Fact]
+    public async Task Execute_NullKeywordElementForUnknownTag_FailsWithInvalidInputBeforeReading()
+    {
+        // 一覧の要素の null も、入力の形の誤り（API の入口の JSON の設定では断れないため。作業指示書 3-3）
+        var harness = HarnessWithTags();
+
+        (await harness.ChangeTag().ExecuteAsync(Command(99, "タグ", ["プレス", null!], true), Ct)).ShouldFailWith(ApplicationErrors.InvalidInput);
+
+        harness.Tags.ReadCalls.ShouldBe(0);
+        ShouldHaveSavedNothing(harness);
+    }
+
+    [Fact]
     public async Task Execute_TagNotFound_Fails()
     {
         var harness = HarnessWithTags();

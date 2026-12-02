@@ -29,13 +29,6 @@ public sealed record TeamScore
             ? Result.Failure<TeamScore>(MatchErrors.NegativeGoals)
             : Result.Success(new TeamScore(goalsFor, goalsAgainst));
 
-    /// <summary>そのチームが指定した側だったときの、ホームから見たスコアに直す。</summary>
-    public Score ToScore(Side side)
-    {
-        Guard.Defined(side);
-        return side == Side.Home ? Score.FromValid(GoalsFor, GoalsAgainst) : Score.FromValid(GoalsAgainst, GoalsFor);
-    }
-
-    // すでに検証済みの値から作る（向きを変えるときだけ使う）
+    // すでに検証済みの値から作る（Score を、チームから見た向きに直すときだけ使う）
     internal static TeamScore FromValid(int goalsFor, int goalsAgainst) => new(goalsFor, goalsAgainst);
 }

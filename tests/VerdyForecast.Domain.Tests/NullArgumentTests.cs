@@ -134,6 +134,7 @@ public class NullArgumentTests
         ("MatchReview.RecalculateReferenceScores", "roster", () => Review().RecalculateReferenceScores(Scheduled(), _verdy, null!)),
         ("MatchReview.UpdateAutomaticMvp", "roster", () => Review().UpdateAutomaticMvp(null!)),
         ("MatchReview.ResetMvpToAutomatic", "roster", () => Review().ResetMvpToAutomatic(null!)),
+        ("MatchReview.UpdateMemo", "memo", () => Review().UpdateMemo(null!)),
         ("ReferenceScoreRule.CalculateV1", "appearance", () => ReferenceScoreRule.CalculateV1(null!, Position.Forward, Make.TeamScoreOf(1, 0))),
         ("ReferenceScoreRule.CalculateV1", "verdyScore", () => ReferenceScoreRule.CalculateV1(Make.AppearanceOf(_player), Position.Forward, null!)),
         ("ReviewTagRule.CanAttach", "tag", () => ReviewTagRule.CanAttach(null!, Review())),
@@ -150,6 +151,7 @@ public class NullArgumentTests
         ("TagKeywords.SameAs", "other", () => TagKeywords.None.SameAs(null!)),
         ("TagNameRule.IsNameTaken", "tags", () => TagNameRule.IsNameTaken(null!, null, Make.NameOf(), TagKind.Good)),
         ("TagNameRule.IsNameTaken", "name", () => TagNameRule.IsNameTaken([], null, null!, TagKind.Good)),
+        ("MasterText.HasForbiddenCharacter", "value", () => MasterText.HasForbiddenCharacter(null!)),
         ("Team.Create", "name", () => Team.Create(null!)),
         ("Team.Rename", "name", () => Team.Create(Make.NameOf()).Rename(null!)),
     ];

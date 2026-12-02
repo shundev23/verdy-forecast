@@ -163,6 +163,59 @@ public class SaveMyPredictionTests
         ShouldHaveSavedNothing(harness);
     }
 
+    // D8 の％の条件（作業指示書 3-3 で、ユースケースを通しても確かめる）
+
+    [Fact]
+    public async Task Execute_PercentageBelowMinimum_FailsWithDomainError()
+    {
+        // どの結果にも 0% は付けられない（対数損失が無限大にならないように）
+        var harness = new Harness();
+        harness.SeedScheduledMatch();
+
+        var result = await harness.SaveMyPrediction().ExecuteAsync(Command(TeamOutcome.Win, 2, 1, 70, 30, 0), Ct);
+
+        result.ShouldFailWith(PredictionErrors.PercentageBelowMinimum);
+        ShouldHaveSavedNothing(harness);
+    }
+
+    [Fact]
+    public async Task Execute_ChoiceNotHighestPercentage_FailsWithDomainError()
+    {
+        var harness = new Harness();
+        harness.SeedScheduledMatch();
+
+        var result = await harness.SaveMyPrediction().ExecuteAsync(Command(TeamOutcome.Win, 2, 1, 30, 50, 20), Ct);
+
+        result.ShouldFailWith(PredictionErrors.ChoiceNotHighest);
+        ShouldHaveSavedNothing(harness);
+    }
+
+    [Fact]
+    public async Task Execute_TooManyGoals_FailsWithDomainError()
+    {
+        // 予想スコアは各チーム10点まで（作業指示書 D10）
+        var harness = new Harness();
+        harness.SeedScheduledMatch();
+
+        var result = await harness.SaveMyPrediction().ExecuteAsync(Command(TeamOutcome.Win, 11, 0), Ct);
+
+        result.ShouldFailWith(PredictionErrors.TooManyGoals);
+        ShouldHaveSavedNothing(harness);
+    }
+
+    [Fact]
+    public async Task Execute_TooManyGoalsForSavedPrediction_FailsAndKeepsPrediction()
+    {
+        var harness = await HarnessWithWinPrediction();
+        var before = harness.Predictions.Items.Single().PredictedScore;
+
+        var result = await harness.SaveMyPrediction().ExecuteAsync(Command(TeamOutcome.Loss, 0, 11), Ct);
+
+        result.ShouldFailWith(PredictionErrors.TooManyGoals);
+        harness.Predictions.Items.Single().PredictedScore.ShouldBe(before);
+        ShouldHaveSavedNothing(harness);
+    }
+
     [Fact]
     public async Task Execute_NullCommand_Throws()
     {

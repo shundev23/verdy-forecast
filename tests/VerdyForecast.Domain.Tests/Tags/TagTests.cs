@@ -143,15 +143,17 @@ public class TagTests
     }
 
     [Fact]
-    public void IsSuggestedBy_KeywordWithUnnormalizableCharacter_DoesNotThrow()
+    public void IsSuggestedBy_NameWithUnnormalizableCharacter_DoesNotThrow()
     {
-        var tag = Tag.Create(Make.NameOf("前線からのプレス"), TagKind.Good, KeywordsOf("プレス\uFFFE"));
+        var tag = Tag.Create(Make.NameOf("前線からのプレス\uFFFE"), TagKind.Good, TagKeywords.None);
 
         tag.IsSuggestedBy("ビルドアップ").ShouldBeFalse();
     }
 
     // ---- 置き換え文字になる文字を含む名前やキーワードは、どの語句とも一致させない ----
-    // （置き換えた文字どうしが一致して、壊れた語句を何でも拾わないように）。文字は、コードの中で文字コードから作る
+    // （置き換えた文字どうしが一致して、壊れた語句を何でも拾わないように）。文字は、コードの中で文字コードから作る。
+    // キーワードには壊れた文字を入れられない（TagKeywords。作業指示書 3-3）ので、Domain では断らない名前で確かめる
+    // （画面 S6 の名前はユースケースが MasterText で断るが、Tag は、取り込んだチーム名と同じ Name を受け取る）
 
     [Theory]
     [InlineData(0xFDD0)] // 非文字の範囲の始まり
@@ -160,10 +162,10 @@ public class TagTests
     [InlineData(0xFFFF)]
     [InlineData(0x1FFFE)]
     [InlineData(0x10FFFF)]
-    public void IsSuggestedBy_KeywordWithNoncharacter_NeverMatches(int codePoint)
+    public void IsSuggestedBy_NameWithNoncharacter_NeverMatches(int codePoint)
     {
         var word = "プレス" + char.ConvertFromUtf32(codePoint);
-        var tag = Tag.Create(Make.NameOf("前線からのプレス"), TagKind.Good, KeywordsOf(word));
+        var tag = Tag.Create(Make.NameOf(word), TagKind.Good, TagKeywords.None);
 
         tag.IsSuggestedBy(word).ShouldBeFalse();
     }
@@ -173,18 +175,18 @@ public class TagTests
     [InlineData(0xFDF0)] // 非文字の範囲のすぐあと
     [InlineData(0xFFFC)]
     [InlineData(0x1FFFD)]
-    public void IsSuggestedBy_KeywordWithCharacterOutsideNoncharacters_MatchesSamePhrase(int codePoint)
+    public void IsSuggestedBy_NameWithCharacterOutsideNoncharacters_MatchesSamePhrase(int codePoint)
     {
         var word = "プレス" + char.ConvertFromUtf32(codePoint);
-        var tag = Tag.Create(Make.NameOf("前線からのプレス"), TagKind.Good, KeywordsOf(word));
+        var tag = Tag.Create(Make.NameOf(word), TagKind.Good, TagKeywords.None);
 
         tag.IsSuggestedBy(word).ShouldBeTrue();
     }
 
     [Fact]
-    public void IsSuggestedBy_KeywordWithUnpairedSurrogate_DoesNotMatchOtherBrokenPhrases()
+    public void IsSuggestedBy_NameWithUnpairedSurrogate_DoesNotMatchOtherBrokenPhrases()
     {
-        var tag = Tag.Create(Make.NameOf("前線からのプレス"), TagKind.Good, KeywordsOf("y" + (char)0xD800));
+        var tag = Tag.Create(Make.NameOf("y" + (char)0xD800), TagKind.Good, TagKeywords.None);
 
         tag.IsSuggestedBy("y" + (char)0xDC00).ShouldBeFalse();
         tag.IsSuggestedBy("y" + (char)0xD800).ShouldBeFalse();

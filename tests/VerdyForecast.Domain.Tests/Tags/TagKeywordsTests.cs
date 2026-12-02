@@ -29,23 +29,23 @@ public class TagKeywordsTests
 
     [Fact]
     public void Create_MaxLengthKeyword_Succeeds() =>
-        TagKeywords.Create([new string('あ', TagKeywords.MaxLength)]).ShouldSucceed();
+        TagKeywords.Create([new string('あ', 20)]).ShouldSucceed();
 
     [Fact]
     public void Create_TooLongKeyword_FailsWithKeywordTooLong() =>
-        TagKeywords.Create([new string('あ', TagKeywords.MaxLength + 1)]).ShouldFailWith(TagErrors.KeywordTooLong);
+        TagKeywords.Create([new string('あ', 21)]).ShouldFailWith(TagErrors.KeywordTooLong);
 
     [Fact]
     public void Create_LengthIsCountedAfterTrimming() =>
-        TagKeywords.Create(["  " + new string('あ', TagKeywords.MaxLength) + "  "]).ShouldSucceed();
+        TagKeywords.Create(["  " + new string('あ', 20) + "  "]).ShouldSucceed();
 
     [Fact]
     public void Create_MaxCount_Succeeds() =>
-        TagKeywords.Create(Distinct(TagKeywords.MaxCount)).ShouldSucceed().Values.Count.ShouldBe(TagKeywords.MaxCount);
+        TagKeywords.Create(Distinct(10)).ShouldSucceed().Values.Count.ShouldBe(10);
 
     [Fact]
     public void Create_TooMany_FailsWithTooManyKeywords() =>
-        TagKeywords.Create(Distinct(TagKeywords.MaxCount + 1)).ShouldFailWith(TagErrors.TooManyKeywords);
+        TagKeywords.Create(Distinct(11)).ShouldFailWith(TagErrors.TooManyKeywords);
 
     [Fact]
     public void Create_SameKeywordsDifferingOnlyInWidthOrCase_AreMergedIntoFirst()
@@ -56,22 +56,42 @@ public class TagKeywordsTests
     }
 
     [Fact]
-    public void Create_CountIsCheckedAfterMerging()
+    public void Create_CountIncludesDuplicates()
     {
-        // 11個入れても、同じものをまとめると10個なので、通る
-        var values = Distinct(TagKeywords.MaxCount).Append("キーワード1").ToArray();
+        // 入れた数で数える（画面で入れられる数と同じ決まり。作業指示書 3-3）。同じものをまとめると10個でも、11個入れたら断る
+        var values = Distinct(10).Append("キーワード1").ToArray();
 
-        TagKeywords.Create(values).ShouldSucceed().Values.Count.ShouldBe(TagKeywords.MaxCount);
+        TagKeywords.Create(values).ShouldFailWith(TagErrors.TooManyKeywords);
     }
 
     [Fact]
-    public void Create_KeywordsWithUnnormalizableCharacters_AreComparedWithoutThrowing()
+    public void Create_TooMany_IsCheckedBeforeEachKeyword()
     {
-        // 同じかどうかを比べるときに正規化するが、対になっていないサロゲートや U+FFFE があっても落ちない
-        var keywords = TagKeywords.Create(["プレス", "x\uFFFE", "x\uFFFE", "y\uD800"]).ShouldSucceed();
+        // 多すぎる一覧は、1つずつ確かめる前に断る（空のキーワードが先にあっても、数のエラーにする）
+        string?[] values = [null, .. Distinct(10)];
 
-        keywords.Values.ShouldBe(["プレス", "x\uFFFE", "y\uD800"]);
+        TagKeywords.Create(values).ShouldFailWith(TagErrors.TooManyKeywords);
     }
+
+    [Fact]
+    public void Create_KeywordWithInvisibleCharacter_FailsWithKeywordInvalidCharacter() =>
+        TagKeywords.Create(["プレス", "ハイ" + (char)0x200B + "プレス"]).ShouldFailWith(TagErrors.KeywordInvalidCharacter);
+
+    [Fact]
+    public void Create_KeywordWithUnpairedSurrogate_FailsWithKeywordInvalidCharacter() =>
+        TagKeywords.Create(["プレス", "y" + (char)0xD800]).ShouldFailWith(TagErrors.KeywordInvalidCharacter);
+
+    [Fact]
+    public void Create_CharactersAreCheckedAfterTrimming()
+    {
+        // 前後の空白（タブや改行も空白に数える）は除いてから確かめる。ゼロ幅スペースは空白に数えないので、前にあっても断る
+        TagKeywords.Create(["\tプレス\n"]).ShouldSucceed().Values.ShouldBe(["プレス"]);
+        TagKeywords.Create([(char)0x200B + "プレス"]).ShouldFailWith(TagErrors.KeywordInvalidCharacter);
+    }
+
+    [Fact]
+    public void Create_TooLongKeywordWithInvisibleCharacter_FailsWithKeywordTooLongFirst() =>
+        TagKeywords.Create([new string('あ', 20) + (char)0x200B]).ShouldFailWith(TagErrors.KeywordTooLong);
 
     [Theory]
     [InlineData(new[] { "プレス", "ハイプレス" }, new[] { "プレス", "ハイプレス" }, true)]
