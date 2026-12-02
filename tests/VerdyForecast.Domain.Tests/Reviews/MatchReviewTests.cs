@@ -155,18 +155,18 @@ public class MatchReviewTests
     {
         var review = MatchReview.Start(_matchId);
 
-        review.UpdateMemo("前半の守備が良かった。<b>太字</b> はそのまま文字として残す。");
+        review.UpdateMemo(MemoOf("前半の守備が良かった。<b>太字</b> はそのまま文字として残す。"));
 
         review.Memo.ShouldBe("前半の守備が良かった。<b>太字</b> はそのまま文字として残す。");
     }
 
     [Fact]
-    public void UpdateMemo_Null_StoresEmpty()
+    public void UpdateMemo_EmptyMemo_StoresEmpty()
     {
         var review = MatchReview.Start(_matchId);
-        review.UpdateMemo("メモ");
+        review.UpdateMemo(MemoOf("メモ"));
 
-        review.UpdateMemo(null);
+        review.UpdateMemo(MemoOf(null));
 
         review.Memo.ShouldBe(string.Empty);
     }
@@ -536,4 +536,6 @@ public class MatchReviewTests
 
         return review;
     }
+
+    private static ReviewMemo MemoOf(string? text) => ReviewMemo.Create(text).ShouldSucceed();
 }

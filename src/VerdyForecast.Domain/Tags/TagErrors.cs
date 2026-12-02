@@ -9,7 +9,11 @@ public static class TagErrors
 
     public static readonly DomainError KeywordTooLong = new("tag.keywordTooLong", "キーワードは20文字以内にしてください。");
 
-    public static readonly DomainError TooManyKeywords = new("tag.tooManyKeywords", "キーワードは、1つのタグに10個までにしてください。");
+    public static readonly DomainError TooManyKeywords = new("tag.tooManyKeywords", "キーワードは、1つのタグに10個までにしてください（同じものも数えます）。");
+
+    /// <summary>キーワードに、使えない文字が入っている（<see cref="MasterText"/>。作業指示書 3-3）。</summary>
+    public static readonly DomainError KeywordInvalidCharacter =
+        new("tag.keywordInvalidCharacter", "キーワードに、見えない文字（制御文字や書式文字など）や壊れた文字は使えません。");
 
     /// <summary>同じ種類に、同じ名前のタグがある（<see cref="TagNameRule"/>）。今のマスタの状態によるので、API では 409 にする。</summary>
     public static readonly DomainError NameTaken =

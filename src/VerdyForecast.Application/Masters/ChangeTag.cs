@@ -7,11 +7,12 @@ namespace VerdyForecast.Application.Masters;
 
 /// <summary>
 /// 戦術タグを変える入力（画面 S6）。種類は入れない（作ったあとは変えられないため）。毎回、タグの全体を送る
-/// （送らなかった項目を、今の値のままにする作りにはしない）。
+/// （送らなかった項目を、今の値のままにする作りにはしない）。名前とキーワードに、見えない文字と壊れた文字は使えない
+/// （Domain の <see cref="MasterText"/>。作業指示書 3-3）。
 /// </summary>
 /// <param name="TagId">変えるタグ。</param>
 /// <param name="Name">名前。</param>
-/// <param name="Keywords">キーワード（作業指示書 D9）。</param>
+/// <param name="Keywords">キーワード（作業指示書 D9）。一覧も要素も null にしない（null なら input.invalid）。</param>
 /// <param name="IsActive">使用中か。</param>
 public sealed record ChangeTagCommand(TagId TagId, string Name, IReadOnlyList<string> Keywords, bool IsActive);
 
@@ -28,13 +29,19 @@ public sealed class ChangeTag(ITagRepository tags, IUnitOfWork unitOfWork)
     {
         ArgumentNullException.ThrowIfNull(command);
 
+        // キーワードの一覧と、その要素の null は、入力の形の誤り（作業指示書 3-3）。何かを読む前に止める
+        if (command.Keywords is null || command.Keywords.Any(keyword => keyword is null))
+        {
+            return Result.Failure<SaveKind>(ApplicationErrors.InvalidInput);
+        }
+
         var tag = await tags.FindAsync(command.TagId, cancellationToken);
         if (tag is null)
         {
             return Result.Failure<SaveKind>(ApplicationErrors.TagNotFound);
         }
 
-        var name = Name.Create(command.Name);
+        var name = MasterText.CreateName(command.Name);
         if (name.IsFailure)
         {
             return Result.Failure<SaveKind>(name.Error);

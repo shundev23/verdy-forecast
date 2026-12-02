@@ -398,6 +398,28 @@ public class ImportSeasonTests
     }
 
     [Fact]
+    public async Task Stage_TeamNamesWithInvisibleCharacters_AreImportedAsTheyAre()
+    {
+        // 画面 S6 の名前の文字の決まり（MasterText）は、取り込んだチーム名には使わない（試合を取り込めなくならないように。作業指示書 3-2e、3-3）。
+        // 前からあるチームの名前の変更と、新しい試合（ID 20）の新しい2チームの名前を、どちらも取得元のままにする
+        var harness = CreateHarness();
+        var opponent = SourceData.Opponent with { Name = "相手の" + (char)0x200B + "チーム" };
+        var newHome = SourceData.NewTeam(1) with { Name = "新しい" + (char)0x200B + "チーム1" };
+        var newAway = SourceData.NewTeam(2) with { Name = "新しい" + (char)0x0007 + "チーム2" };
+        harness.Source.Matches.AddRange([
+            SourceData.Scheduled(10, _kickoff, SourceData.Verdy, opponent),
+            SourceData.Scheduled(20, _kickoff.AddDays(7), newHome, newAway),
+        ]);
+
+        var import = await harness.ImportSeason().StageAsync(_season, Ct);
+
+        ShouldMatch(import, new SeasonImport(StageOutcome.Changed, null, 2, 1, 1, 0, [], [], []));
+        (await TeamAsync(harness, opponent)).Name.Value.ShouldBe(opponent.Name);
+        (await TeamAsync(harness, newHome)).Name.Value.ShouldBe(newHome.Name);
+        (await TeamAsync(harness, newAway)).Name.Value.ShouldBe(newAway.Name);
+    }
+
+    [Fact]
     public async Task Stage_ExistingTeamRenamedThroughNewMatch_Renames()
     {
         // 新しい試合（ID 20）に出てくる、前からあるチームの名前も、取得元に合わせる
@@ -464,6 +486,7 @@ public class ImportSeasonTests
     [InlineData("invalidSeason")]
     [InlineData("otherSeason")]
     [InlineData("negativeGoals")]
+    [InlineData("tooManyGoals")]
     [InlineData("missingGoal")]
     [InlineData("finishedWithoutKickoff")]
     [InlineData("finishedAtNow")]
@@ -492,6 +515,7 @@ public class ImportSeasonTests
             "invalidSeason" => (SourceData.Scheduled(20, past, team, verdy, season: "2026/27"), MatchErrors.InvalidSeason),
             "otherSeason" => (SourceData.Scheduled(20, past, team, verdy, season: "2025-26"), ApplicationErrors.ImportOtherSeason),
             "negativeGoals" => (SourceData.Finished(20, past, team, verdy, -1, 0), MatchErrors.NegativeGoals),
+            "tooManyGoals" => (SourceData.Finished(20, past, team, verdy, 21, 0), MatchErrors.TooManyGoals),
             "missingGoal" => (SourceData.Finished(20, past, team, verdy, 1, null), ImportErrors.FinishedWithoutScore),
             "finishedWithoutKickoff" => (SourceData.Finished(20, null, team, verdy, 1, 0), ImportErrors.FinishedWithoutKickoff),
             "finishedAtNow" => (SourceData.Finished(20, now, team, verdy, 1, 0), ImportErrors.FinishedBeforeKickoff),

@@ -30,4 +30,15 @@ public class NameTests
 
     [Fact]
     public void ToString_ReturnsValue() => Make.NameOf("東京ヴェルディ").ToString().ShouldBe("東京ヴェルディ");
+
+    [Theory]
+    [InlineData(0x200B)] // ゼロ幅スペース（Cf）
+    [InlineData(0x0007)] // ベル（Cc）
+    public void Create_InvisibleCharacterInside_IsKept(int codePoint)
+    {
+        // 取り込んだチーム名にも使うので、見えない文字は断らない（画面 S6 の名前は MasterText で断る。作業指示書 3-2e、3-3）
+        var value = "東京" + (char)codePoint + "ヴェルディ";
+
+        Name.Create(value).ShouldSucceed().Value.ShouldBe(value);
+    }
 }

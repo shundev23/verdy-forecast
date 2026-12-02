@@ -7,7 +7,7 @@ namespace VerdyForecast.Application.Masters;
 
 /// <summary>名簿の選手を変える入力（画面 S6）。毎回、選手の全体を送る（送らなかった項目を、今の値のままにする作りにはしない）。</summary>
 /// <param name="PlayerId">変える選手。</param>
-/// <param name="Name">名前。</param>
+/// <param name="Name">名前（見えない文字と壊れた文字は使えない。Domain の <see cref="MasterText"/>。作業指示書 3-3）。</param>
 /// <param name="ShirtNumber">背番号（1〜99）。</param>
 /// <param name="Position">ポジション。</param>
 /// <param name="IsActive">在籍中か。</param>
@@ -26,7 +26,8 @@ public sealed class ChangePlayer(IPlayerRepository players, IUnitOfWork unitOfWo
     {
         ArgumentNullException.ThrowIfNull(command);
 
-        // 定義されていないポジションは、プログラムの誤り（入力の形の検証は作業指示書 3-3）。何かを変える前に止める
+        // 定義されていないポジションは、プログラムの誤り（API の入口が、定義された名前を1つだけ受け付ける。作業指示書 3-3 の 5-5 への申し送り）。
+        // 何かを変える前に止める
         if (!Enum.IsDefined(command.Position))
         {
             throw new ArgumentOutOfRangeException(nameof(command), "定義されていないポジション（Position）が入っています。");
@@ -38,7 +39,7 @@ public sealed class ChangePlayer(IPlayerRepository players, IUnitOfWork unitOfWo
             return Result.Failure<SaveKind>(ApplicationErrors.PlayerNotFound);
         }
 
-        var name = Name.Create(command.Name);
+        var name = MasterText.CreateName(command.Name);
         if (name.IsFailure)
         {
             return Result.Failure<SaveKind>(name.Error);

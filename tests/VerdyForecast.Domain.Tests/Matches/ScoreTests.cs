@@ -22,6 +22,20 @@ public class ScoreTests
     public void Create_NegativeGoals_Fails(int home, int away) =>
         Score.Create(home, away).ShouldFailWith(MatchErrors.NegativeGoals);
 
+    [Fact]
+    public void Create_MaxGoals_Succeeds() => Score.Create(20, 20).ShouldSucceed();
+
+    [Theory]
+    [InlineData(21, 0)]
+    [InlineData(0, 21)]
+    public void Create_OverMaxGoals_FailsWithTooManyGoals(int home, int away) =>
+        // 取り込んだ結果の、取得元の値の誤りを止める（作業指示書 D10）
+        Score.Create(home, away).ShouldFailWith(MatchErrors.TooManyGoals);
+
+    [Fact]
+    public void Create_NegativeAndOverMaxGoals_ReportsNegativeFirst() =>
+        Score.Create(21, -1).ShouldFailWith(MatchErrors.NegativeGoals);
+
     [Theory]
     [InlineData(2, 1, MatchOutcome.HomeWin)]
     [InlineData(1, 1, MatchOutcome.Draw)]

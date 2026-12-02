@@ -99,12 +99,14 @@ public class MyPredictionTests
         CreateWin(match, ClockAt(match, secondsFromKickoff: -1)).ShouldFailWith(PredictionErrors.NotVerdyMatch);
     }
 
-    [Fact]
-    public void Create_AfterKickoffWithInvalidContent_FailsWithLocked()
+    [Theory]
+    [InlineData(1, 1)] // 3択と合わないスコア
+    [InlineData(11, 0)] // 多すぎる得点
+    public void Create_AfterKickoffWithInvalidContent_FailsWithLocked(int goalsFor, int goalsAgainst)
     {
         var match = VerdyHomeMatch();
 
-        MyPrediction.Create(match, _verdy, TeamOutcome.Win, Make.TeamScoreOf(1, 1), null, ClockAt(match, secondsFromKickoff: 0))
+        MyPrediction.Create(match, _verdy, TeamOutcome.Win, Make.TeamScoreOf(goalsFor, goalsAgainst), null, ClockAt(match, secondsFromKickoff: 0))
             .ShouldFailWith(PredictionErrors.Locked);
     }
 
@@ -131,6 +133,29 @@ public class MyPredictionTests
 
         MyPrediction.Create(match, _verdy, choice, Make.TeamScoreOf(goalsFor, goalsAgainst), null, ClockAt(match, -1))
             .ShouldFailWith(PredictionErrors.ScoreDoesNotMatchChoice);
+    }
+
+    [Theory]
+    [InlineData(TeamOutcome.Win, 10, 9)]
+    [InlineData(TeamOutcome.Loss, 9, 10)]
+    public void Create_GoalsAtMax_Succeeds(TeamOutcome choice, int goalsFor, int goalsAgainst)
+    {
+        // 予想スコアは各チーム10点まで（作業指示書 D10。モデルが計算するスコアの分布と同じ範囲）
+        var match = VerdyHomeMatch();
+
+        MyPrediction.Create(match, _verdy, choice, Make.TeamScoreOf(goalsFor, goalsAgainst), null, ClockAt(match, -1)).ShouldSucceed();
+    }
+
+    [Theory]
+    [InlineData(TeamOutcome.Win, 11, 0)]
+    [InlineData(TeamOutcome.Loss, 0, 11)]
+    [InlineData(TeamOutcome.Draw, 11, 0)] // 3択と合わないスコアでも、得点の多すぎるほうを先に伝える
+    public void Create_OverMaxGoals_FailsWithTooManyGoals(TeamOutcome choice, int goalsFor, int goalsAgainst)
+    {
+        var match = VerdyHomeMatch();
+
+        MyPrediction.Create(match, _verdy, choice, Make.TeamScoreOf(goalsFor, goalsAgainst), null, ClockAt(match, -1))
+            .ShouldFailWith(PredictionErrors.TooManyGoals);
     }
 
     [Fact]
@@ -253,7 +278,22 @@ public class MyPredictionTests
     }
 
     [Fact]
-    public void Change_AfterKickoffWithInvalidContent_FailsWithLocked()
+    public void Change_OverMaxGoals_FailsAndKeepsValues()
+    {
+        var match = VerdyHomeMatch();
+        var clock = ClockAt(match, secondsFromKickoff: -60);
+        var prediction = CreateWin(match, clock).ShouldSucceed();
+        clock.Advance(TimeSpan.FromSeconds(30));
+
+        prediction.Change(match, TeamOutcome.Win, Make.TeamScoreOf(11, 0), null, clock).ShouldFailWith(PredictionErrors.TooManyGoals);
+
+        ShouldBeUnchangedWin(prediction, updatedAt: match.Kickoff.Utc.AddSeconds(-60));
+    }
+
+    [Theory]
+    [InlineData(1, 1)] // 3択と合わないスコア
+    [InlineData(11, 0)] // 多すぎる得点
+    public void Change_AfterKickoffWithInvalidContent_FailsWithLocked(int goalsFor, int goalsAgainst)
     {
         // ロックの判定が先。内容の誤りより、ロック中であることを伝える
         var match = VerdyHomeMatch();
@@ -261,7 +301,7 @@ public class MyPredictionTests
         var prediction = CreateWin(match, clock).ShouldSucceed();
         clock.Advance(TimeSpan.FromSeconds(60));
 
-        prediction.Change(match, TeamOutcome.Win, Make.TeamScoreOf(1, 1), null, clock).ShouldFailWith(PredictionErrors.Locked);
+        prediction.Change(match, TeamOutcome.Win, Make.TeamScoreOf(goalsFor, goalsAgainst), null, clock).ShouldFailWith(PredictionErrors.Locked);
 
         ShouldBeUnchangedWin(prediction, updatedAt: match.Kickoff.Utc.AddSeconds(-60));
     }

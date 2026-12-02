@@ -1,3 +1,4 @@
+using VerdyForecast.Application.Common;
 using VerdyForecast.Application.Masters;
 using VerdyForecast.Application.Tests.TestSupport;
 using VerdyForecast.Domain.Common;
@@ -69,6 +70,70 @@ public class CreateTagTests
         var result = await harness.CreateTag().ExecuteAsync(new CreateTagCommand(name, TagKind.Good, [keyword]), Ct);
 
         result.ShouldFailWith(name.Trim().Length == 0 ? CommonErrors.NameRequired : TagErrors.KeywordRequired);
+        ShouldHaveAddedNothing(harness);
+    }
+
+    [Fact]
+    public async Task Execute_NameWithInvisibleCharacter_FailsAndAddsNothing()
+    {
+        // 画面 S6 の名前とキーワードには、見えない文字と壊れた文字は使えない（Domain の MasterText。作業指示書 3-3）
+        var harness = HarnessWithTags();
+
+        var result = await harness.CreateTag().ExecuteAsync(new CreateTagCommand("新しい" + (char)0x200B + "タグ", TagKind.Good, []), Ct);
+
+        result.ShouldFailWith(CommonErrors.NameInvalidCharacter);
+        ShouldHaveAddedNothing(harness);
+    }
+
+    [Fact]
+    public async Task Execute_KeywordWithInvisibleCharacter_FailsAndAddsNothing()
+    {
+        var harness = HarnessWithTags();
+
+        // 名前も、同じ種類のタグと重なっている。文字の決まりは名前の重なりより先に確かめるので、409 ではなく 400 になる（作業指示書 3-3）
+        var result = await harness.CreateTag().ExecuteAsync(
+            new CreateTagCommand("前線からのプレス", TagKind.Good, ["プレス", "ハイ" + (char)0x200B + "プレス"]), Ct);
+
+        result.ShouldFailWith(TagErrors.KeywordInvalidCharacter);
+        ShouldHaveAddedNothing(harness);
+    }
+
+    [Fact]
+    public async Task Execute_ElevenKeywordsIncludingDuplicate_FailsAndAddsNothing()
+    {
+        // キーワードは、入れた数で10個まで（同じものも数える。作業指示書 3-3）
+        var harness = HarnessWithTags();
+        string[] keywords = [.. Enumerable.Range(1, 10).Select(i => "キーワード" + i), "キーワード1"];
+
+        var result = await harness.CreateTag().ExecuteAsync(new CreateTagCommand("新しいタグ", TagKind.Good, keywords), Ct);
+
+        result.ShouldFailWith(TagErrors.TooManyKeywords);
+        ShouldHaveAddedNothing(harness);
+    }
+
+    [Fact]
+    public async Task Execute_NullKeywords_FailsWithInvalidInputBeforeReading()
+    {
+        // 入力の形の誤り（作業指示書 3-3）。マスタを読む前に断る（読んでいれば、名前の重なりで tag.nameTaken になる）
+        var harness = HarnessWithTags();
+
+        var result = await harness.CreateTag().ExecuteAsync(new CreateTagCommand("前線からのプレス", TagKind.Good, null!), Ct);
+
+        result.ShouldFailWith(ApplicationErrors.InvalidInput);
+        harness.Tags.ReadCalls.ShouldBe(0);
+        ShouldHaveAddedNothing(harness);
+    }
+
+    [Fact]
+    public async Task Execute_NullKeywordElement_FailsWithInvalidInputBeforeReading()
+    {
+        // 一覧の要素の null も、入力の形の誤り（API の入口の JSON の設定では断れないため。作業指示書 3-3）
+        var harness = HarnessWithTags();
+
+        var result = await harness.CreateTag().ExecuteAsync(new CreateTagCommand("前線からのプレス", TagKind.Good, ["プレス", null!]), Ct);
+
+        result.ShouldFailWith(ApplicationErrors.InvalidInput);
+        harness.Tags.ReadCalls.ShouldBe(0);
         ShouldHaveAddedNothing(harness);
     }
 

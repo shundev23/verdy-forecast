@@ -41,8 +41,15 @@ public class PlayerAppearanceTests
     [InlineData(-1, 0, 0)]
     [InlineData(0, -1, 0)]
     [InlineData(0, 0, -1)]
-    public void Create_NegativeCount_Fails(int goals, int assists, int ownGoals) =>
-        Create(goals: goals, assists: assists, ownGoals: ownGoals).ShouldFailWith(ReviewErrors.NegativeCount);
+    [InlineData(11, 0, 0)]
+    [InlineData(0, 11, 0)]
+    [InlineData(0, 0, 11)]
+    public void Create_CountOutOfRange_Fails(int goals, int assists, int ownGoals) =>
+        Create(goals: goals, assists: assists, ownGoals: ownGoals).ShouldFailWith(ReviewErrors.CountOutOfRange);
+
+    [Fact]
+    public void Create_MaxCounts_Succeeds() =>
+        Create(goals: 10, assists: 10, ownGoals: 10).ShouldSucceed();
 
     [Theory]
     [InlineData(-1)]

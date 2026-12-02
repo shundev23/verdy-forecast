@@ -4,11 +4,21 @@ namespace VerdyForecast.Domain.Reviews;
 
 /// <summary>
 /// 1チームの、1試合のスタッツ（公式サイトを見て手で入れる数字。作業指示書 3-2。項目は仮で、使いながら見直す）。
-/// 入れていない項目は null。上限は入力の検証（作業指示書 3-3）で確かめる。
+/// 入れていない項目は null。上限は、入れ間違いを止めるための値（作業指示書 3-3）。
 /// </summary>
 public sealed record TeamMatchStats
 {
     public const int MaxPossessionPercent = 100;
+
+    /// <summary>シュート、枠内シュート、コーナーキックの上限。</summary>
+    public const int MaxShotsOrCorners = 99;
+
+    public const int MaxSprints = 999;
+
+    public const decimal MaxDistanceKm = 200m;
+
+    /// <summary>走行距離の刻み（小数第3位まで。DB の decimal の列で丸められて、保存し直したときに「変わった」にならないように）。</summary>
+    public const decimal DistanceStepKm = 0.001m;
 
     private TeamMatchStats(int? possessionPercent, int? shots, int? shotsOnTarget, int? cornerKicks, decimal? distanceKm, int? sprints)
     {
@@ -49,15 +59,25 @@ public sealed record TeamMatchStats
         decimal? distanceKm,
         int? sprints)
     {
-        // null の項目は、比べると false になるので、入れた項目だけを確かめる
+        // null の項目は、範囲の比べ方に当てはまらないので、入れた項目だけを確かめる
         if (possessionPercent is < 0 or > MaxPossessionPercent)
         {
             return Result.Failure<TeamMatchStats>(ReviewErrors.PossessionOutOfRange);
         }
 
-        if (shots < 0 || shotsOnTarget < 0 || cornerKicks < 0 || distanceKm < 0m || sprints < 0)
+        if (shots is < 0 or > MaxShotsOrCorners
+            || shotsOnTarget is < 0 or > MaxShotsOrCorners
+            || cornerKicks is < 0 or > MaxShotsOrCorners
+            || sprints is < 0 or > MaxSprints
+            || distanceKm is < 0m or > MaxDistanceKm)
         {
-            return Result.Failure<TeamMatchStats>(ReviewErrors.NegativeStatsValue);
+            return Result.Failure<TeamMatchStats>(ReviewErrors.StatsValueOutOfRange);
+        }
+
+        // 刻みは値で確かめる（115.2000 のように、小数の桁数だけが多い値も通す）
+        if (distanceKm is { } distance && distance % DistanceStepKm != 0m)
+        {
+            return Result.Failure<TeamMatchStats>(ReviewErrors.DistanceInvalidStep);
         }
 
         if (shotsOnTarget > shots)

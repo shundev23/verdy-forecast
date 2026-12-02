@@ -13,6 +13,9 @@ namespace VerdyForecast.Domain.Predictions;
 /// </summary>
 public sealed class MyPrediction
 {
+    /// <summary>予想スコアの、各チームの得点の上限（作業指示書 D10。モデルが計算するスコアの分布と同じ、0〜10点）。</summary>
+    public const int MaxGoals = 10;
+
     private MyPrediction(
         MatchId matchId,
         TeamOutcome choice,
@@ -173,6 +176,11 @@ public sealed class MyPrediction
 
     private static DomainError? Validate(TeamOutcome choice, TeamScore predictedScore, OutcomePercentages? percentages)
     {
+        if (predictedScore.GoalsFor > MaxGoals || predictedScore.GoalsAgainst > MaxGoals)
+        {
+            return PredictionErrors.TooManyGoals;
+        }
+
         if (predictedScore.Outcome != choice)
         {
             return PredictionErrors.ScoreDoesNotMatchChoice;

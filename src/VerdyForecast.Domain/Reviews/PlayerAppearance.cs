@@ -12,6 +12,12 @@ public sealed record PlayerAppearance
     public const int MaxMinutes = 120;
     public const int MaxYellowCards = 2;
 
+    /// <summary>
+    /// 1人の得点、アシスト、オウンゴールの上限（作業指示書 3-3）。入れ間違いを止めるための値で、試合のスコアとは照らし合わせない
+    /// （試合のスコアがあとで訂正されると、過去のレビューを保存し直せなくなるため）。
+    /// </summary>
+    public const int MaxCount = 10;
+
     private PlayerAppearance(PlayerId playerId, int minutes, int goals, int assists, int yellowCards, bool sentOff, int ownGoals)
     {
         PlayerId = playerId;
@@ -62,9 +68,9 @@ public sealed record PlayerAppearance
             return ReviewErrors.MinutesOutOfRange;
         }
 
-        if (goals < 0 || assists < 0 || ownGoals < 0)
+        if (goals is < 0 or > MaxCount || assists is < 0 or > MaxCount || ownGoals is < 0 or > MaxCount)
         {
-            return ReviewErrors.NegativeCount;
+            return ReviewErrors.CountOutOfRange;
         }
 
         if (yellowCards is < 0 or > MaxYellowCards)

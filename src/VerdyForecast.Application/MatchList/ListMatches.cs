@@ -73,10 +73,25 @@ public sealed class ListMatches(
     VerdyTeamSettings verdyTeam,
     TimeProvider clock)
 {
-    /// <param name="season">出すシーズン。null なら、いちばん新しい終わった試合のシーズン（まだなければ、いちばん新しいシーズン）。</param>
+    /// <param name="season">
+    /// 出すシーズン（「2025」か「2026-27」の形）。null なら、いちばん新しい終わった試合のシーズン（まだなければ、いちばん新しいシーズン）。
+    /// 形が正しくなければ（空の文字列も）、何かを読む前に <c>season.invalid</c> を返す（作業指示書 3-3）。
+    /// </param>
     /// <param name="cancellationToken">取り消し。</param>
-    public async Task<Result<MatchListView?>> ExecuteAsync(Season? season, CancellationToken cancellationToken)
+    public async Task<Result<MatchListView?>> ExecuteAsync(string? season, CancellationToken cancellationToken)
     {
+        Season? requested = null;
+        if (season is not null)
+        {
+            var created = Season.Create(season);
+            if (created.IsFailure)
+            {
+                return Result.Failure<MatchListView?>(created.Error);
+            }
+
+            requested = created.Value;
+        }
+
         var schedule = await matches.ListAsync(cancellationToken);
         if (schedule.Count == 0)
         {
@@ -101,7 +116,7 @@ public sealed class ListMatches(
             .ThenBy(g => g.Key.Value, StringComparer.Ordinal)
             .Select(g => g.Key)
             .ToList();
-        var shown = season ?? DefaultSeason(verdyMatches, seasons);
+        var shown = requested ?? DefaultSeason(verdyMatches, seasons);
         var rows = verdyMatches
             .Where(m => m.Season == shown)
             .OrderBy(m => m.Kickoff.Utc)

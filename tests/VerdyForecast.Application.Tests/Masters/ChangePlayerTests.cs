@@ -129,6 +129,21 @@ public class ChangePlayerTests
     }
 
     [Fact]
+    public async Task Execute_NameWithInvisibleCharacter_FailsAndKeepsPlayer()
+    {
+        // 画面 S6 の名前には、見えない文字と壊れた文字は使えない（Domain の MasterText。作業指示書 3-3）
+        var harness = HarnessWithRoster();
+        var player = harness.Players.Items.Single(p => p.Id.Value == 3);
+        var before = StateOf(player);
+
+        var result = await harness.ChangePlayer().ExecuteAsync(Command(3, "選手" + (char)0x200B + "三", 7, Position.Forward, true), Ct);
+
+        result.ShouldFailWith(CommonErrors.NameInvalidCharacter);
+        StateOf(player).ShouldBe(before);
+        ShouldHaveSavedNothing(harness);
+    }
+
+    [Fact]
     public async Task Execute_PlayerNotFound_Fails()
     {
         var harness = HarnessWithRoster();

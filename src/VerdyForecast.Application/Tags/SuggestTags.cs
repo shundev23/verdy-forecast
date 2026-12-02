@@ -1,4 +1,6 @@
 using VerdyForecast.Application.Ports;
+using VerdyForecast.Domain.Common;
+using VerdyForecast.Domain.Reviews;
 using VerdyForecast.Domain.Tags;
 
 namespace VerdyForecast.Application.Tags;
@@ -11,21 +13,30 @@ public sealed record TagSuggestions(IReadOnlyList<TagId> TagIds, bool SuggesterA
 /// <summary>
 /// 試合後のメモから、戦術タグの候補を出す（作業指示書 3-2、D9）。AI が出した語句は信用しない入力として扱い、
 /// マスタにある使用中のタグのうち、語句に名前かキーワードが含まれるものだけを候補にする（<see cref="Tag.IsSuggestedBy"/>。脅威モデルの T20）。
-/// メモが空のときは、AI を呼ばない。AI が使えないときは、候補なしで続ける。メモはここでは保存しない（レビューの保存で保存する）。
+/// メモは、レビューの保存と同じ決まりで確かめ（<see cref="ReviewMemo"/>。2,000文字まで。作業指示書 D10）、長すぎるときは AI を呼ばずに失敗を返す
+/// （AI Language の1つの文書の上限より長いものを送らないように）。メモが空のときは、AI を呼ばない。AI が使えないときは、候補なしで続ける。
+/// メモはここでは保存しない（レビューの保存で保存する）。
 /// </summary>
 public sealed class SuggestTags(ITagSuggester suggester, ITagRepository tags)
 {
-    public async Task<TagSuggestions> ExecuteAsync(string? memo, CancellationToken cancellationToken)
+    public async Task<Result<TagSuggestions>> ExecuteAsync(string? memo, CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(memo))
+        var checkedMemo = ReviewMemo.Create(memo);
+        if (checkedMemo.IsFailure)
         {
-            return new TagSuggestions([], SuggesterAvailable: true);
+            return Result.Failure<TagSuggestions>(checkedMemo.Error);
         }
 
-        var phrases = await suggester.SuggestAsync(memo, cancellationToken);
+        var text = checkedMemo.Value.Value;
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return Result.Success(new TagSuggestions([], SuggesterAvailable: true));
+        }
+
+        var phrases = await suggester.SuggestAsync(text, cancellationToken);
         if (phrases.IsFailure)
         {
-            return new TagSuggestions([], SuggesterAvailable: false);
+            return Result.Success(new TagSuggestions([], SuggesterAvailable: false));
         }
 
         // 応答に null が混ざっていても、落とさずに飛ばす
@@ -35,6 +46,6 @@ public sealed class SuggestTags(ITagSuggester suggester, ITagRepository tags)
             .OrderBy(tag => tag.Id.Value)
             .Select(tag => tag.Id)
             .ToList();
-        return new TagSuggestions(candidates, SuggesterAvailable: true);
+        return Result.Success(new TagSuggestions(candidates, SuggesterAvailable: true));
     }
 }

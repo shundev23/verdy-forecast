@@ -63,6 +63,18 @@ public class TagNameRuleTests
         TagNameRule.IsNameTaken(tags, tags[2], Make.NameOf("交代策"), TagKind.Bad).ShouldBeFalse();
     }
 
+    [Fact]
+    public void IsNameTaken_NamesWithUnnormalizableCharacters_AreComparedWithoutThrowing()
+    {
+        // 比べるときに正規化するが、マスタや入力の名前に U+FFFE や対になっていないサロゲートがあっても落ちない
+        // （画面 S6 の名前は断るが、Domain の Name は、そうした文字も受け取る）
+        var tags = Tags();
+        tags.Add(TagOf(5, "x" + (char)0xFFFE, TagKind.Good));
+
+        TagNameRule.IsNameTaken(tags, changing: null, Make.NameOf("新しいタグ"), TagKind.Good).ShouldBeFalse();
+        TagNameRule.IsNameTaken(tags, changing: null, Make.NameOf("y" + (char)0xD800), TagKind.Good).ShouldBeFalse();
+    }
+
     private static List<Tag> Tags()
     {
         var oldTag = TagOf(2, "古いタグ", TagKind.Good);

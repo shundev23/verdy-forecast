@@ -29,7 +29,7 @@ public sealed class MatchReview
 
     public MvpSelection? Mvp { get; private set; }
 
-    /// <summary>メモ。最大文字数は作業指示書の D10（3-3）で決めて、入力の検証で確かめる。</summary>
+    /// <summary>メモ（<see cref="ReviewMemo"/> の本文。2,000文字まで。作業指示書 D10）。入れていなければ空。</summary>
     public string Memo { get; private set; } = string.Empty;
 
     /// <summary>ヴェルディと相手のスタッツ。入れていなければ null（どの項目も空のスタッツは持たない）。</summary>
@@ -180,7 +180,12 @@ public sealed class MatchReview
 
     public void RemoveTag(TagId tagId) => _tags.RemoveAll(t => t.TagId == tagId);
 
-    public void UpdateMemo(string? memo) => Memo = memo ?? string.Empty;
+    /// <summary>メモを入れる（空のメモなら、メモなしにする）。</summary>
+    public void UpdateMemo(ReviewMemo memo)
+    {
+        ArgumentNullException.ThrowIfNull(memo);
+        Memo = memo.Value;
+    }
 
     /// <summary>
     /// スタッツを入れる。null か、両チームともどの項目も入れていないスタッツなら、入れていない状態（null）にする

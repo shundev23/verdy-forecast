@@ -1,13 +1,14 @@
+using VerdyForecast.Application.Common;
 using VerdyForecast.Application.Ports;
 using VerdyForecast.Domain.Common;
 using VerdyForecast.Domain.Tags;
 
 namespace VerdyForecast.Application.Masters;
 
-/// <summary>戦術タグを作る入力（画面 S6）。</summary>
+/// <summary>戦術タグを作る入力（画面 S6）。名前とキーワードに、見えない文字と壊れた文字は使えない（Domain の <see cref="MasterText"/>。作業指示書 3-3）。</summary>
 /// <param name="Name">名前。</param>
 /// <param name="Kind">良かった点か、悪かった点か（作ったあとは変えられない）。</param>
-/// <param name="Keywords">AI の候補から選ぶときに使うキーワード（作業指示書 D9。1つのタグに10個まで、1つ20文字まで）。</param>
+/// <param name="Keywords">AI の候補から選ぶときに使うキーワード（作業指示書 D9。入れた数で10個まで、1つ20文字まで）。一覧も要素も null にしない（null なら input.invalid）。</param>
 public sealed record CreateTagCommand(string Name, TagKind Kind, IReadOnlyList<string> Keywords);
 
 /// <summary>
@@ -22,13 +23,20 @@ public sealed class CreateTag(ITagRepository tags, IUnitOfWork unitOfWork)
     {
         ArgumentNullException.ThrowIfNull(command);
 
-        // 定義されていない種類は、プログラムの誤り（入力の形の検証は作業指示書 3-3）。何かを変える前に止める
+        // キーワードの一覧と、その要素の null は、入力の形の誤り（作業指示書 3-3）。何かを読む前に止める
+        if (command.Keywords is null || command.Keywords.Any(keyword => keyword is null))
+        {
+            return Result.Failure<TagId>(ApplicationErrors.InvalidInput);
+        }
+
+        // 定義されていない種類は、プログラムの誤り（API の入口が、定義された名前を1つだけ受け付ける。作業指示書 3-3 の 5-5 への申し送り）。
+        // 何かを変える前に止める
         if (!Enum.IsDefined(command.Kind))
         {
             throw new ArgumentOutOfRangeException(nameof(command), "定義されていない種類（TagKind）が入っています。");
         }
 
-        var name = Name.Create(command.Name);
+        var name = MasterText.CreateName(command.Name);
         if (name.IsFailure)
         {
             return Result.Failure<TagId>(name.Error);

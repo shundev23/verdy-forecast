@@ -5,7 +5,7 @@ using VerdyForecast.Domain.Players;
 namespace VerdyForecast.Application.Masters;
 
 /// <summary>選手を名簿に登録する入力（画面 S6）。</summary>
-/// <param name="Name">名前。</param>
+/// <param name="Name">名前（見えない文字と壊れた文字は使えない。Domain の <see cref="MasterText"/>。作業指示書 3-3）。</param>
 /// <param name="ShirtNumber">背番号（1〜99）。</param>
 /// <param name="Position">ポジション。</param>
 /// <param name="IsActive">在籍中か（今の選手は true。前のシーズンの試合のレビューのために、もういない選手を入れるときは false）。</param>
@@ -23,13 +23,14 @@ public sealed class RegisterPlayer(IPlayerRepository players, IUnitOfWork unitOf
     {
         ArgumentNullException.ThrowIfNull(command);
 
-        // 定義されていないポジションは、プログラムの誤り（入力の形の検証は作業指示書 3-3）。何かを変える前に止める
+        // 定義されていないポジションは、プログラムの誤り（API の入口が、定義された名前を1つだけ受け付ける。作業指示書 3-3 の 5-5 への申し送り）。
+        // 何かを変える前に止める
         if (!Enum.IsDefined(command.Position))
         {
             throw new ArgumentOutOfRangeException(nameof(command), "定義されていないポジション（Position）が入っています。");
         }
 
-        var name = Name.Create(command.Name);
+        var name = MasterText.CreateName(command.Name);
         if (name.IsFailure)
         {
             return Result.Failure<PlayerId>(name.Error);
