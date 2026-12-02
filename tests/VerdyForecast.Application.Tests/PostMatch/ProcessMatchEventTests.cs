@@ -3,6 +3,7 @@ using VerdyForecast.Application.Forecasts;
 using VerdyForecast.Application.Ports;
 using VerdyForecast.Application.PostMatch;
 using VerdyForecast.Application.Tests.TestSupport;
+using VerdyForecast.Domain.Forecasting;
 using VerdyForecast.Domain.Matches;
 using VerdyForecast.Domain.Ratings;
 
@@ -425,6 +426,22 @@ public class ProcessMatchEventTests
         (await harness.ProcessMatchEvent().ExecuteAsync(ResultImported(harness), Ct)).ShouldFailWith(RatingErrors.OutOfOrder);
 
         ShouldHaveSavedAndSentNothing(harness);
+    }
+
+    [Fact]
+    public async Task ResultImported_ForecastStageFails_SavesAndSendsNothing()
+    {
+        // 4-7 で足した新しいバージョン（v2）の係数の誤りで期待得点が上限を超え、予想の段階だけが失敗する
+        // （レーティングの段階は、v2 のレーティングを作って通る）。レーティングの変更が残っていても、
+        // 保存も送信もせず、処理済みにもしない（7-3 が例外にして、ポイズンキューへ）
+        var harness = await CreateHarnessAsync();
+        harness.ModelVersions.Items.Add(
+            Make.ModelVersionOf("v2", ScheduleScenario.SeasonStart.AddDays(1), coefficients: GoalModelCoefficients.Create(2.0, 0.1, 0.12).ShouldSucceed()));
+
+        (await harness.ProcessMatchEvent().ExecuteAsync(ResultImported(harness), Ct)).ShouldFailWith(ForecastErrors.InvalidExpectedGoals);
+
+        ShouldHaveSavedAndSentNothing(harness);
+        harness.Database.UnsavedChanges.ShouldBe(1); // レーティング（v2）の変更だけが残り、保存していない
     }
 
     [Fact]
