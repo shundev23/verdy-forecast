@@ -1,6 +1,17 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" />
+    <!-- マイグレーションを作るときだけ使う。参照するプロジェクト（Api、Functions）と本番の成果物には入れない -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- DbContext などの内部の型を、結合テストから直接使うため -->
+    <InternalsVisibleTo Include="VerdyForecast.Infrastructure.IntegrationTests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\VerdyForecast.Application\VerdyForecast.Application.csproj" />
     <ProjectReference Include="..\VerdyForecast.Domain\VerdyForecast.Domain.csproj" />
   </ItemGroup>

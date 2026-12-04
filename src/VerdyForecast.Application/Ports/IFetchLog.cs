@@ -21,11 +21,15 @@ public sealed record FetchAttempt(string Source, DateTimeOffset AttemptedAt, str
 /// </summary>
 public interface IFetchLogReader
 {
-    /// <summary>その取得元で、最後に取れた記録（一度も取れていなければ null）。足した順ではなく、試した日時で選ぶ。</summary>
+    /// <summary>
+    /// その取得元で、最後に取れた記録（一度も取れていなければ null）。足した順ではなく、試した日時で選ぶ
+    /// （試した日時が同じ記録が2つあれば、あとから足したほう。4-1）。
+    /// </summary>
     Task<FetchAttempt?> FindLastSuccessAsync(string source, CancellationToken cancellationToken);
 
     /// <summary>
-    /// その取得元で、試した日時がいちばん新しい記録（成否にかかわらず。一度も試していなければ null）。足した順ではなく、試した日時で選ぶ。
+    /// その取得元で、試した日時がいちばん新しい記録（成否にかかわらず。一度も試していなければ null）。足した順ではなく、試した日時で選ぶ
+    /// （試した日時が同じ記録が2つあれば、あとから足したほう。4-1）。
     /// 試合後の処理で、同じタイマーの回のメッセージが取得元を1回だけ呼ぶために使う（作業指示書 3-2c-2）。画面 S7 の失敗の有無にも使う（3-2d）。
     /// </summary>
     Task<FetchAttempt?> FindLastAttemptAsync(string source, CancellationToken cancellationToken);

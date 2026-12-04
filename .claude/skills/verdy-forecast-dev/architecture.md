@@ -130,6 +130,18 @@ verdy-forecast/
 - 試合結果の取り込み（`MatchResults/ImportSeason`。3-2c）は、シーズンを指定して「受け取る → 原本を保存する → 形式を確かめる → 取り込む」の順に進める。取得を試したら、成否にかかわらず、途中の例外で止まっても `IFetchLog` に記録する。取得元から取れない・形式がおかしいときは、失敗にせず「取り込まなかった」（Skipped と `PortErrors` の理由）で返し、前回までのデータで動き続ける。試合は1つずつ、変える前に値を全部確かめ、取り込めない試合と、取り込み済みの値との食い違いは、変えずに結果に入れる（呼ぶ側がログに出す）。試合1つの反映の決まり（キックオフの変更を結果より先に反映する、延期中の試合は日時が同じでも決め直す、ホームとアウェイやシーズンが違えば変えない、終わった試合はスコアの訂正だけを反映する、中断した試合に印を付ける）は Domain の `MatchImport` に置く。取得元は1つだけ（`Common/MatchResultSourceSettings`。ほかの取得元の ID が入った試合は取り込まない。取得元を差し替えるときに、下の結びつけを作る）。
 - シーズンを取り込んで、レーティング、予想、答え合わせまでを計算し直す入口は `MatchResults/SyncSeason`（1回で保存する。3-2c）。本番を始めたとき、新しいシーズン、過去のシーズン、日程の変更の取り込みに使う。予想と答え合わせは、取り込んだあともヴェルディのチームがないときだけ呼ばない。どれかの段階が失敗したら、取り込みも含めて DB の変更は保存しない（原本と、取得を試した記録は残る）。
 
+## Infrastructure（ポートの実装）
+
+置き場所は `src/VerdyForecast.Infrastructure/`（作業指示書 4-1。表は 4-1a〜4-1c で足していく。決めたことは作業指示書の「4-1 の方針で決めたこと」）。
+
+- DB は `Persistence/`。DbContext は `VerdyForecastDbContext`、表ごとの設定は `Configurations/`、Domain の値オブジェクトと列の値の変換は `Conversions/`、行のクラス（Domain の型をそのまま保存しないもの）は `Rows/`、リポジトリは `Repositories/`、マイグレーションは `Migrations/`（dotnet ef で作る。前のものは作り直さない。作業指示書の「4-1 の方針で決めたこと」）。
+- DI の登録は `InfrastructureServiceCollectionExtensions.AddVerdyForecastSql`（Api と Functions の Program.cs から呼ぶ）。Infrastructure の型は、この拡張メソッドのほかは internal にする（dotnet ef が作るマイグレーションを除く）。
+- DbContext は DI のスコープごとに1つ。1つのスコープで呼ぶ書き込みのユースケースは1つだけ（保存しなかった変更はスコープに残り、次の保存で一緒に保存されるため）。API は1つの要求で1つのユースケース。続けて複数を呼ぶ入口（7-2 のタイマー）は、ユースケースごとにスコープを作る。
+- 保存は `IUnitOfWork` の SaveChanges の1回（1つのトランザクション）。一時的なエラーのやり直し（無料枠の DB が止まったあとの再開のため）と組み合わせるので、明示のトランザクションは使わない。すぐに保存する記録（取得を試した記録、4-2 の原本の記録）は、工場（IDbContextFactory）で別の DbContext を作る。
+- 足したときの ID は、表ごとのシーケンスと HiLo。リポジトリは AddAsync を使う（HiLo は、足すときに DB から番号を取ることがあるため）。HiLo の番号取りは実行戦略の外なので、やり直されない（今のユースケースは足す前に読むので、止まった DB を起こすのは、やり直しのある読む処理になる）。
+- 検索は、変更の追跡の中（同じユースケースで足したもの）も見る。一覧は、DB から読み込んでから変更の追跡の中を返す（足したものを含み、消したものを含まない）。
+- 生の SQL（FromSqlRaw、ExecuteSqlRaw、SqlQueryRaw、CommandText の設定、SqlCommand など）、値をログに出す設定（EnableSensitiveDataLogging）、すぐに実行される削除・更新・SQL（ExecuteDelete、ExecuteUpdate、ExecuteSql）は使わない（ArchitectureTests の `InfrastructureSqlTests`）。
+
 ## 試合後の処理の流れ（イベント駆動）
 
 1. タイマーで、終わった試合がないかを確認する（間隔は作業指示書の要決定）。設定に書いたシーズン（今のシーズンと、発表されたら次のシーズン）は、1日1回、`SyncSeason` で取り込む（日程の変更や新しいシーズンを入れるため。3-2c で決定。作るのは 7-2）。

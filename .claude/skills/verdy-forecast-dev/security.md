@@ -40,6 +40,7 @@
 起こりうること: 脆弱性のある部品や、ライセンスが変わった部品を使ってしまう。ビルドやデプロイの仕組みを乗っ取られる。
 
 - NuGet はセントラルパッケージ管理（`Directory.Packages.props`）とロックファイルを使う。CI では `dotnet restore --locked-mode` を使う。
+- Microsoft の独自ライセンスの部品（EF Core の SQL Server に付いてくる `Microsoft.Data.SqlClient.SNI.runtime` と `Microsoft.Identity.Client.NativeInterop`）と、テストの SQL Server の Developer 版のコンテナは、条件を確かめて自分が了承した（作業指示書の「4-1 の方針で決めたこと」）。ビルドの成果物とコンテナイメージを、公開の場所に置かない。
 - npm は `package-lock.json` をコミットして、CI では `npm ci` を使う。
 - 脆弱性のチェック: NuGetAudit（`dotnet restore` に組み込み。推移的な依存も対象）、`npm audit`、Dependabot、CodeQL。
 - 部品の一覧表（SBOM）を CycloneDX で作って、ビルドの成果物として残す。
@@ -61,7 +62,7 @@
 
 起こりうること: SQL インジェクション。メモに入れた文字列がスクリプトとして動く。
 
-- DB へのアクセスは EF Core の LINQ で行う。`FromSqlRaw` に文字列連結を使わない（どうしても SQL を書くときは `FromSql` の補間でパラメータ化する）。
+- DB へのアクセスは EF Core の LINQ で行う。`FromSqlRaw` に文字列連結を使わない（どうしても SQL を書くときは `FromSql` の補間でパラメータ化する）。Infrastructure が生の SQL を呼ばないことは、ArchitectureTests の `InfrastructureSqlTests` で確かめる（マイグレーションで定数の SQL を流す `migrationBuilder.Sql` は除く。4-1a）。
 - React で `dangerouslySetInnerHTML` を使わない。メモはテキストとして表示する。
 - 入力は、APIの入口とアプリケーション層の両方で検証する。採点は決めた範囲と刻み、メモは2,000文字まで（UTF-16 の単位で数える）、タグはマスタにあるものだけ、予想スコアは各チーム0〜10点、取り込んだ結果は各チーム20点まで（作業指示書 D10）。画面 S6 の名前とキーワードでは、見えない文字と壊れた文字を断る（Domain の `MasterText`）。数、true/false、列挙、ID と、null にできる項目（メモ、スタッツ、手で選んだ MVP、％）の抜けたことは、Application では分からないので、API の入口だけで確かめる（JSON の厳しい設定と、列挙の名前を1つだけ受け付ける変換。作業指示書の「3-3 の方針で決めたこと」）。
 - AI（Azure AI Language）が返したタグ候補は、信用しない入力として扱う。マスタにあるタグだけを候補として採用する。
@@ -123,5 +124,6 @@
 - 認可の判定でエラーが起きたら、拒否する（フェイルクローズ）。
 - 外部 API にはタイムアウトとリトライを設定する。止まっているときは、前回のデータで表示して「データが古い」と知らせる。
 - SQL の無料枠を使い切って DB が止まったときは、503 と分かりやすいメッセージを返す。スタックトレースは出さない。
+- 無料枠の DB は15分使わないと止まり、止まったあとの最初の接続はエラーになる。問い合わせと保存（SaveChanges）は、EF Core の実行戦略でやり直す（4-1a。待ちの合計で約2分）。HiLo の採番（10件に1回の NEXT VALUE FOR）は、EF Core が実行戦略の外で行うので、一時的なエラーではユースケースが失敗する（追跡にも保存にも残らない）。そのときは外側のやり直し（キューのリトライ、次のタイマーの回、自分でもう一度呼ぶ）に任せる。
 - キューの処理は冪等にする。途中で失敗しても、トランザクションで中途半端な状態を残さない。
 - 無料枠の上限（App Service の CPU、SQL、AI Language、API-Football）に達したときの動きを、仕様として決めておく。

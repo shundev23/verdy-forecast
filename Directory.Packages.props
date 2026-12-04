@@ -10,12 +10,23 @@
     <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
   </PropertyGroup>
 
+  <!-- DB（作業指示書 4-1）。EF Core 11 は .NET 11 用なので、.NET 10（LTS）の 10.0 系を使う。
+       Microsoft.Data.SqlClient に付いてくる Microsoft.Data.SqlClient.SNI.runtime と Microsoft.Identity.Client.NativeInterop は、
+       Microsoft の独自ライセンス（4-1 の方針で、条件を確かめて自分が了承。作業指示書の「4-1 の方針で決めたこと」）。
+       Design は、マイグレーションを作るときだけ使う（Infrastructure にだけ PrivateAssets="all" で入れ、本番の成果物に入れない） -->
+  <ItemGroup>
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.15" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.15" />
+  </ItemGroup>
+
   <!-- テスト。テストのパッケージは、そのプロジェクトで最初のテストを書くステップで足す（MTP では、テストが0件だと失敗扱いになるため） -->
   <ItemGroup>
     <!-- 行カバレッジ（MTP 用の Coverlet、MIT）。Phase 2 の完了確認で追加 -->
     <PackageVersion Include="coverlet.MTP" Version="10.1.1" />
     <PackageVersion Include="Microsoft.Extensions.TimeProvider.Testing" Version="11.0.1" />
     <PackageVersion Include="Shouldly" Version="4.3.0" />
+    <!-- 結合テストの SQL Server のコンテナ（MIT。4-1 で追加） -->
+    <PackageVersion Include="Testcontainers.MsSql" Version="4.17.0" />
     <PackageVersion Include="TngTech.ArchUnitNET.xUnitV3" Version="0.13.5" />
     <PackageVersion Include="xunit.v3" Version="4.0.3" />
   </ItemGroup>
