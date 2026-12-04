@@ -125,17 +125,18 @@ internal sealed class FakeFetchLog(List<string> calls) : IFetchLog
         return Task.CompletedTask;
     }
 
-    // どちらも、足した順ではなく、試した日時でいちばん新しいもの（ポートの約束）
+    // どちらも、足した順ではなく、試した日時でいちばん新しいもの。試した日時が同じなら、あとから足したほう（ポートの約束。
+    // OrderBy は同じ値の並びを保つので、最後が、あとから足したもの）
     public Task<FetchAttempt?> FindLastSuccessAsync(string source, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        return Task.FromResult(Attempts.Where(a => a.Source == source && a.ErrorCode is null).MaxBy(a => a.AttemptedAt));
+        return Task.FromResult(Attempts.Where(a => a.Source == source && a.ErrorCode is null).OrderBy(a => a.AttemptedAt).LastOrDefault());
     }
 
     public Task<FetchAttempt?> FindLastAttemptAsync(string source, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        return Task.FromResult(Attempts.Where(a => a.Source == source).MaxBy(a => a.AttemptedAt));
+        return Task.FromResult(Attempts.Where(a => a.Source == source).OrderBy(a => a.AttemptedAt).LastOrDefault());
     }
 }
 

@@ -36,7 +36,7 @@
 | Phase が終わったとき | 自分と Claude Code | 作業指示書の完了条件と、本書の関係する項目 |
 | デプロイのたび | 自動（パイプライン） | スモークテスト、ZAP のベースラインスキャン |
 | リリース前（作業指示書の 9-4） | 自分と Claude Code | 本書の 3〜10 章を全部 |
-| 月1回 | 自分 | 費用と無料枠（8章）、使っている部品の脆弱性、Defender for Cloud の推奨事項、ログとアラート（取り込みの「食い違い」の警告も探す。画面 S7 には出さないため。作業指示書 3-2d） |
+| 月1回 | 自分 | 費用と無料枠（8章）、使っている部品の脆弱性（テスト用の SQL Server のイメージの CU も見て、新しい CU があれば Claude Code が上げる）、Defender for Cloud の推奨事項、ログとアラート（取り込みの「食い違い」の警告も探す。画面 S7 には出さないため。作業指示書 3-2d） |
 | シーズンが終わったとき | Claude Code が計算、自分が振り返り | 予測モデルの評価（9章）、アーキテクチャの振り返り（5章） |
 
 PR ごとのチェックは、作業指示書でそのチェックを入れた Phase から順に増えていく（例: `npm audit` は Phase 6、PSRule と SBOM は Phase 8 から）。
@@ -131,12 +131,12 @@ PR ごとのチェックは、作業指示書でそのチェックを入れた P
 | A03 サプライチェーン | 部品の脆弱性 | 自動（CI・GitHub） | Dependabot、NuGetAudit、`npm audit --audit-level=high` | High 以上が0件 |
 | A03 | 部品の一覧表（SBOM） | 自動（CI） | CI の成果物を見る | .NET と npm の SBOM が毎回作られている |
 | A03 | バージョンの固定 | Claude Code | ロックファイルと CI の定義を見る | `packages.lock.json` と `package-lock.json` があり、CI は `--locked-mode` と `npm ci` で動いている |
-| A03 | ライセンス | Claude Code が一覧を作る、自分が判断 | 部品のライセンスの一覧を見る | 商用ライセンスや、条件が不明なものがない |
+| A03 | ライセンス | Claude Code が一覧を作る、自分が判断 | 部品のライセンスの一覧を見る。Microsoft の独自ライセンスで了承したものは、作業指示書の「4-1 の方針で決めたこと」にある | 商用ライセンスや、条件が不明なものがない |
 | A03 | フォークからの PR | 自分 | Azure DevOps の組織・プロジェクトの設定画面（Pipelines → Settings）を見る | 「Limit building pull requests from forked GitHub repositories」がオンで、「Disable building pull requests from forked repositories」が選ばれている（フォークの PR はビルドされない） |
 | A04 暗号化 | 通信 | 自分 | 本番に HTTP でアクセスする。ヘッダーを見る | HTTPS に転送される。HSTS が付いている |
 | A04 | 秘密情報 | 自動（GitHub）、設定は自分 | シークレットスキャンのアラート、App Service の設定画面 | アラートが0件。設定には Key Vault 参照しかない |
 | A05 インジェクション | XSS | 自動テスト、画面は自分 | メモに `<script>alert(1)</script>` や `<img src=x onerror=alert(1)>` を入れて表示する | 文字としてそのまま表示され、スクリプトは動かない |
-| A05 | SQL インジェクション | 自動（GitHub）、Claude Code | CodeQL の結果、`FromSqlRaw` の使用箇所の検索 | CodeQL の High 以上が0件。文字列連結の SQL がない |
+| A05 | SQL インジェクション | 自動（GitHub）、Claude Code | CodeQL の結果、src の生の SQL の使用箇所の検索（`FromSqlRaw`、`ExecuteSqlRaw`、`SqlQueryRaw`、`SqlCommand`。依存ルールのテストの `InfrastructureSqlTests` でも確かめる。テストのプロジェクトの SQL は、DB の制約を確かめるためのもので対象外） | CodeQL の High 以上が0件。文字列連結の SQL がない |
 | A05 | 入力の検証 | 自動テスト | 範囲外の採点、長すぎるメモ、レビューに入れたマスタにないタグ、項目の抜けた入力、画面 S6 の長すぎる名前や多すぎるキーワード、制御文字の入った名前、一覧の要素の null、定義されていない列挙の名前（カンマでつないだ名前、数）、大きすぎる本文を送る（作業指示書の「3-3 の方針で決めたこと」。項目の抜け（名前、一覧、スタッツの両チームは、Application でも断る）と、列挙の名前と、本文の大きさは、API の入口で確かめる） | 400 が返り（大きすぎる本文は 413）、保存されない |
 | A05 | 強い検査 | Claude Code（ZAP）、自分（Burp Suite） | ローカルの `Testing` 環境に ZAP のアクティブスキャン。Burp Suite で手動の確認 | High が0件 |
 | A06 安全でない設計 | 脅威モデル | 自分 | `docs/threat-model.md` を見直す | すべての脅威に、対策とテストが対応している |

@@ -143,6 +143,20 @@
     stroke-width: 4px;
     stroke-linejoin: round;
   }
+  /* 「いつ、どこと連携するか」の図の部品 */
+  .life { stroke: var(--border); stroke-width: 1.2; stroke-dasharray: 4 4; }
+  .sep { stroke: var(--border); stroke-width: 1; }
+  .edge.back { stroke: var(--muted); stroke-dasharray: 5 4; }
+  .band-title {
+    font-size: 12.5px;
+    font-weight: 700;
+    fill: var(--accent);
+    paint-order: stroke;
+    stroke: var(--surface);
+    stroke-width: 5px;
+    stroke-linejoin: round;
+  }
+  .lbl.note-line { fill: var(--muted); }
 </style>
 </head>
 <body>
@@ -150,7 +164,7 @@
 
 <header>
   <h1>verdy-forecast 全体図</h1>
-  <p class="meta">最終更新: 2026-12-02（Phase 3 の完了確認が終わった時点）</p>
+  <p class="meta">最終更新: 2026-12-04（作業指示書 4-1a が終わった時点）</p>
   <p>東京ヴェルディの次の試合について、勝ち・引き分け・負けの確率と予想スコアを出す個人用の Web アプリ。開発のステップが終わるたびに、この図を更新する。</p>
 </header>
 
@@ -177,7 +191,7 @@
         </tr>
         <tr><td>2</td><td>ドメイン（ルールと計算）</td><td><span class="chip done">2-1 済</span><span class="chip done">2-2 済</span><span class="chip done">2-3 済</span><span class="chip done">2-4 済</span><span class="chip done">2-5 済</span><span class="chip done">2-6 済</span><span class="chip done">2-7 済</span><span class="chip done">2-8 済</span><span class="chip done">完了確認 済（記録あり。合否は自分が判断）</span></td><td>D4〜D8 は決定済み（作業指示書 5.1）</td></tr>
         <tr><td>3</td><td>アプリケーション（ユースケース）</td><td><span class="chip done">3-1 済</span><span class="chip done">3-2a 済</span><span class="chip done">3-2b-1 済</span><span class="chip done">3-2b-2 済</span><span class="chip done">3-2b-3 済</span><span class="chip done">3-2c-1 済</span><span class="chip done">3-2c-2 済</span><span class="chip done">3-2d-1 済</span><span class="chip done">3-2d-2 済</span><span class="chip done">3-2e 済</span><span class="chip done">3-3 済</span><span class="chip done">完了確認 済（記録あり。合否は自分が判断）</span></td><td>D9、D10 は決定済み（作業指示書 5.1）</td></tr>
-        <tr><td>4</td><td>インフラストラクチャ（SQL、Blob、API-Football、AI Language）</td><td><span class="chip doing">4-1 次</span></td><td>—</td></tr>
+        <tr><td>4</td><td>インフラストラクチャ（SQL、Blob、API-Football、AI Language）</td><td><span class="chip done">4-1a 済</span><span class="chip doing">4-1b 次</span></td><td>—</td></tr>
         <tr><td>5</td><td>API（BFF とエンドポイント）</td><td><span class="chip">未着手</span></td><td>D11</td></tr>
         <tr><td>6</td><td>画面</td><td><span class="chip">未着手</span></td><td>D12、D13</td></tr>
         <tr><td>7</td><td>試合後の処理（Azure Functions）</td><td><span class="chip">未着手</span></td><td>D14</td></tr>
@@ -263,7 +277,7 @@
 
       <rect class="box done" x="640" y="140" width="300" height="42" rx="8"/>
       <text class="t start" x="656" y="158">Infrastructure.IntegrationTests</text>
-      <text class="s start" x="656" y="174">→ Infrastructure</text>
+      <text class="s start" x="656" y="174">→ Infrastructure（テスト49件・SQL Server のコンテナ）</text>
 
       <rect class="box done" x="640" y="190" width="300" height="42" rx="8"/>
       <text class="t start" x="656" y="208">Api.IntegrationTests</text>
@@ -275,7 +289,7 @@
 
       <rect class="box done" x="640" y="290" width="300" height="42" rx="8"/>
       <text class="t start" x="656" y="308">ArchitectureTests</text>
-      <text class="s start" x="656" y="324">→ src の5つ全部（依存ルールなど・44件）</text>
+      <text class="s start" x="656" y="324">→ src の5つ全部（依存ルールなど・45件）</text>
 
       <rect class="box plan" x="640" y="340" width="300" height="42" rx="8"/>
       <text class="t start" x="656" y="358">e2e</text>
@@ -283,9 +297,9 @@
     </svg>
     <figcaption>
       矢印は「参照する」向き。Api と Functions が Infrastructure を使ってよいのは、<code>Program.cs</code> での DI の登録だけ。
-      依存ルールは ArchitectureTests で自動チェックしている（層の向き、Program 以外からの Infrastructure の利用、外部ライブラリ、現在時刻の直接の読み取り、モデルの計算と、予想・レーティングのユースケースが、自分の記録と答え合わせを参照しないこと、画面 S1〜S7 の取得が、取得ごとに使ってよいと決めた型（モデルの予想と、書き込みのポートやユースケースを含まない）だけに依存すること、どの取得も使ってよい Application.Common が、Domain の Common・Matches・Teams と ITeamRepository、ExternalId だけに依存すること）。あわせて、ポートのきまり、エラーの Code が層をまたいでも重ならないこと、キューのメッセージに ID・種類・日時しか入らないこと、メッセージを送るポートと処理済みの記録のポートを使うのは Application の中では PostMatch だけであること、監査ログに値やメモの本文を入れられないことも確かめている。名前の先頭の <code>VerdyForecast.</code> は省略している。
-      Domain には Phase 2 のルールと計算（3-2 で、Elo の計算し直しの手順、バージョンの選び方と「参考値」の判定、見せる予想の選び方、モデルの予想を見せたときの予想の写し、答え合わせの組み立てと成績のまとめ、Elo の慣らしのシーズンの判定、試合結果の取り込みの決まりと、始まってから中断した試合の印、レビューに付けられるタグの決まり、背番号とタグの名前が重ならない決まりを追加。3-3 で、D10 のメモと予想スコアの上限、入れ間違いを止める上限、S6 の名前とキーワードに使えない文字の決まりを追加）、Application にはポート（3-1）と、自分の予想・試合後のレビュー・戦術タグの候補（3-2a）、予想の作り直しとレーティングの計算し直し（3-2b-1）、画面 S1・S2 の取得とモデルの予想を見る操作（3-2b-2）、答え合わせと成績のまとめ（3-2b-3）、試合結果の取り込みとシーズンを取り込んで計算し直す入口（3-2c-1）、試合後の処理のメッセージの処理（3-2c-2）、画面 S3・S6 の取得（3-2d-1）、画面 S5・S7 の取得と、終了した試合では自分の予想がなくてもモデルの予想を見せること（3-2d-2）、画面 S6 の選手名簿と戦術タグの登録と変更（3-2e）のユースケースがある（中身は下の表。3-3 で、入力の中の null と、S5 のシーズンの形の確かめを足した）。ほかの src のプロジェクトはまだ空。
-      パッケージが入っているのは ArchitectureTests（xUnit v3、ArchUnitNET）と、Domain.Tests と Application.Tests（どちらも xUnit v3、Shouldly、Microsoft.Extensions.TimeProvider.Testing、カバレッジ用の coverlet.MTP）だけで、Domain と Application の本体は外部ライブラリを使わない。ユースケースのテストのポートは手書きのフェイクで、モックのライブラリは使わない。ほかのテストのパッケージは、そのプロジェクトで最初のテストを書くステップで入れる（MTP では、テストが0件だと失敗扱いになるため）。
+      依存ルールは ArchitectureTests で自動チェックしている（層の向き、Program 以外からの Infrastructure の利用、外部ライブラリ、現在時刻の直接の読み取り、Infrastructure の生の SQL・値をログに出す設定・すぐに実行される削除と更新、モデルの計算と、予想・レーティングのユースケースが、自分の記録と答え合わせを参照しないこと、画面 S1〜S7 の取得が、取得ごとに使ってよいと決めた型（モデルの予想と、書き込みのポートやユースケースを含まない）だけに依存すること、どの取得も使ってよい Application.Common が、Domain の Common・Matches・Teams と ITeamRepository、ExternalId だけに依存すること）。あわせて、ポートのきまり、エラーの Code が層をまたいでも重ならないこと、キューのメッセージに ID・種類・日時しか入らないこと、メッセージを送るポートと処理済みの記録のポートを使うのは Application の中では PostMatch だけであること、監査ログに値やメモの本文を入れられないことも確かめている。名前の先頭の <code>VerdyForecast.</code> は省略している。
+      Domain には Phase 2 のルールと計算（3-2 で、Elo の計算し直しの手順、バージョンの選び方と「参考値」の判定、見せる予想の選び方、モデルの予想を見せたときの予想の写し、答え合わせの組み立てと成績のまとめ、Elo の慣らしのシーズンの判定、試合結果の取り込みの決まりと、始まってから中断した試合の印、レビューに付けられるタグの決まり、背番号とタグの名前が重ならない決まりを追加。3-3 で、D10 のメモと予想スコアの上限、入れ間違いを止める上限、S6 の名前とキーワードに使えない文字の決まりを追加）、Application にはポート（3-1）と、自分の予想・試合後のレビュー・戦術タグの候補（3-2a）、予想の作り直しとレーティングの計算し直し（3-2b-1）、画面 S1・S2 の取得とモデルの予想を見る操作（3-2b-2）、答え合わせと成績のまとめ（3-2b-3）、試合結果の取り込みとシーズンを取り込んで計算し直す入口（3-2c-1）、試合後の処理のメッセージの処理（3-2c-2）、画面 S3・S6 の取得（3-2d-1）、画面 S5・S7 の取得と、終了した試合では自分の予想がなくてもモデルの予想を見せること（3-2d-2）、画面 S6 の選手名簿と戦術タグの登録と変更（3-2e）のユースケースがある（中身は下の表。3-3 で、入力の中の null と、S5 のシーズンの形の確かめを足した）。Infrastructure には EF Core の土台と、チーム・試合・取得を試した記録（4-1a）。Api と Functions はまだ空。
+      パッケージが入っているのは、Infrastructure（EF Core の SqlServer と、マイグレーションを作るときだけ使う Design）、ArchitectureTests（xUnit v3、ArchUnitNET）、Domain.Tests と Application.Tests（どちらも xUnit v3、Shouldly、Microsoft.Extensions.TimeProvider.Testing、カバレッジ用の coverlet.MTP）、Infrastructure.IntegrationTests（同じものと、Testcontainers.MsSql）で、Domain と Application の本体は外部ライブラリを使わない。ユースケースのテストのポートは手書きのフェイクで、モックのライブラリは使わない。ほかのテストのパッケージは、そのプロジェクトで最初のテストを書くステップで入れる（MTP では、テストが0件だと失敗扱いになるため）。
       Domain のミューテーションテストは Stryker.NET（リポジトリ専用のツール）で、自分の PC で動かす（CI では動かさない）。
     </figcaption>
   </figure>
@@ -320,16 +334,16 @@
         <tr><th>ポート</th><th>役割</th><th>実装（予定）</th></tr>
       </thead>
       <tbody>
-        <tr><td><code>IMatchRepository</code>、<code>ITeamRepository</code></td><td>試合とチームの保存と取得。取得元での ID（ExternalId）と一緒に持ち、取得元ごとに別の ID を足せる</td><td>EF Core（4-1）</td></tr>
-        <tr><td><code>IPlayerRepository</code>、<code>ITagRepository</code></td><td>選手名簿と、戦術タグのマスタの保存と取得（画面 S6 の登録と変更は 3-2e。どちらも消さずに、在籍中でない・使用中でないにする）</td><td>EF Core（4-1）</td></tr>
-        <tr><td><code>IMyPredictionRepository</code>、<code>IMatchReviewRepository</code></td><td>自分の予想と、試合後のレビュー（どちらも1試合に1つ。画面 S5 のために、試合の一覧でまとめて読める。3-2d-2）</td><td>EF Core（4-1）</td></tr>
-        <tr><td><code>IForecastRepository</code>、<code>IModelVersionRepository</code></td><td>モデルの予想と、モデルのバージョン</td><td>EF Core（4-1）</td></tr>
-        <tr><td><code>ITeamRatingRepository</code>、<code>IEvaluationRepository</code></td><td>試合ごとのレーティングの変化と、答え合わせの結果（計算し直したら置き換える。答え合わせの1行と対象は Domain の型）</td><td>EF Core（4-1）</td></tr>
-        <tr><td><code>IAuditLog</code>、<code>IProcessedMessageStore</code></td><td>監査ログ（変わった項目は列挙型で、値とメモの本文は入らない）と、処理済みのメッセージ（二重処理の防止。処理済みなら、次の処理のメッセージだけを送り直す）</td><td>EF Core（4-1）</td></tr>
-        <tr><td><code>IUnitOfWork</code></td><td>1回のユースケースの書き込みを、1つのトランザクションで保存する</td><td>EF Core（4-1）</td></tr>
+        <tr><td><code>IMatchRepository</code>、<code>ITeamRepository</code></td><td>試合とチームの保存と取得。取得元での ID（ExternalId）と一緒に持ち、取得元ごとに別の ID を足せる</td><td>EF Core（4-1a 済）</td></tr>
+        <tr><td><code>IPlayerRepository</code>、<code>ITagRepository</code></td><td>選手名簿と、戦術タグのマスタの保存と取得（画面 S6 の登録と変更は 3-2e。どちらも消さずに、在籍中でない・使用中でないにする）</td><td>EF Core（4-1b）</td></tr>
+        <tr><td><code>IMyPredictionRepository</code>、<code>IMatchReviewRepository</code></td><td>自分の予想と、試合後のレビュー（どちらも1試合に1つ。画面 S5 のために、試合の一覧でまとめて読める。3-2d-2）</td><td>EF Core（4-1b）</td></tr>
+        <tr><td><code>IForecastRepository</code>、<code>IModelVersionRepository</code></td><td>モデルの予想と、モデルのバージョン</td><td>EF Core（4-1c）</td></tr>
+        <tr><td><code>ITeamRatingRepository</code>、<code>IEvaluationRepository</code></td><td>試合ごとのレーティングの変化と、答え合わせの結果（計算し直したら置き換える。答え合わせの1行と対象は Domain の型）</td><td>EF Core（4-1c）</td></tr>
+        <tr><td><code>IAuditLog</code>、<code>IProcessedMessageStore</code></td><td>監査ログ（変わった項目は列挙型で、値とメモの本文は入らない）と、処理済みのメッセージ（二重処理の防止。処理済みなら、次の処理のメッセージだけを送り直す）</td><td>EF Core（監査ログは 4-1b、処理済みのメッセージは 4-1c）</td></tr>
+        <tr><td><code>IUnitOfWork</code></td><td>1回のユースケースの書き込みを、1つのトランザクションで保存する（DbContext は DI のスコープごとに1つで、1つのスコープで呼ぶ書き込みのユースケースは1つだけ。4-1a）</td><td>EF Core（4-1a 済）</td></tr>
         <tr><td><code>IMatchResultSource</code></td><td>全チームの試合の日程と結果の取得。受け取ること（受け取ったままのデータを返す）と、形式を確かめることを分ける（形式がおかしいデータの原本も残すため）。取得元での試合の状態は、予定・試合中・延期・中断・終わった・その他（中断は 3-2c-1 で足した）</td><td>API-Football（4-3）</td></tr>
         <tr><td><code>IRawDataStore</code></td><td>原本の保存と SHA-256 の記録（上書きしない。取り込みの成否や形式にかかわらず、すぐに保存する）</td><td>Blob と SQL（4-2）</td></tr>
-        <tr><td><code>IFetchLogReader</code>、<code>IFetchLog</code></td><td>取得を試した記録（最後に取れた日時を出して、取得元が止まっているときに「データが古い」と知らせる。最後に試した記録で、同じタイマーの回の試合後の処理が取得元を1回だけ呼ぶ。3-2c-2）。読むメソッドだけの IFetchLogReader を、記録を足す IFetchLog が受け継ぎ、画面 S7 の取得には IFetchLogReader だけを渡す（記録を足すメソッドはすぐに保存するため。3-2d-2）</td><td>EF Core（4-1。両方を同じクラスで）</td></tr>
+        <tr><td><code>IFetchLogReader</code>、<code>IFetchLog</code></td><td>取得を試した記録（最後に取れた日時を出して、取得元が止まっているときに「データが古い」と知らせる。最後に試した記録で、同じタイマーの回の試合後の処理が取得元を1回だけ呼ぶ。3-2c-2）。読むメソッドだけの IFetchLogReader を、記録を足す IFetchLog が受け継ぎ、画面 S7 の取得には IFetchLogReader だけを渡す（記録を足すメソッドはすぐに保存するため。3-2d-2）</td><td>EF Core（4-1a 済。両方を同じクラスで）</td></tr>
         <tr><td><code>ISourceUsageReader</code></td><td>取得元を呼んだ回数の記録を読む（画面 S7 の無料枠の使用状況。1日ごとの回数と上限。記録するのは 4-3 のクライアントで、このポートは読むだけ。3-2d-2）</td><td>EF Core（4-3）</td></tr>
         <tr><td><code>ITagSuggester</code></td><td>試合後のメモから、戦術タグの候補になる語句を出す（マスタにある使用中のタグだけを採るのはユースケース。スタッツは渡さない）</td><td>Azure AI Language（4-4）</td></tr>
         <tr><td><code>IEventPublisher</code></td><td>試合後の処理のメッセージを送る（ID、種類、日時だけ。個人のデータは入れない）</td><td>Storage のキュー（7-2）</td></tr>
@@ -361,6 +375,25 @@
         <tr><td><code>MatchResults</code></td><td>ImportSeason、SyncSeason</td><td>試合結果の取り込み: シーズンを指定して、受け取る → 原本を保存する → 形式を確かめる → 取り込むの順に進める。取得を試した記録は、例外で止まっても残す。取得元から取れないときは失敗にせず「取り込まなかった」で返す。試合は1つずつ、変える前に値を全部確かめ、取り込めない試合と、取り込み済みの値との食い違いは、変えずに結果に入れる。シーズンを取り込んで、レーティング・予想・答え合わせまでを1回で保存する入口（本番を始めたとき、新しいシーズン、過去のシーズン、日程の変更に使う。ヴェルディのチームがないときは、予想と答え合わせを呼ばない。どれかの段階が失敗したら、DB の変更は保存しない（原本と、取得を試した記録は残る））</td><td>3-2c-1</td></tr>
         <tr><td><code>PostMatch</code></td><td>ProcessMatchEvent、MatchEventIds</td><td>試合後の処理のメッセージを1つの入口で処理する（7-3 は呼ぶだけ）。処理済みなら、保存せずに次のメッセージだけを同じ ID で送り直す。処理したら、処理済みの記録と段階の変更を1回で保存してから、次のメッセージを送る（次の ID は SHA-256 から作り、値をテストで固定）。MatchFinished: 取り込み済みで終わった試合なら取得元を呼ばない。同じタイマーの回にもう取得元を呼んでいたら、何もせずに次の回に任せる（取得を試した記録が残ったあとで失敗したメッセージのリトライも、ここで止まる）。取得元から取れなかったら、処理済みにも保存もしない。ResultImported はレーティングと予想、RatingsRecalculated は答え合わせ（ヴェルディのチームがまだないときは、予想と答え合わせを呼ばない）。結果にモデルの予想の中身は入れない（T11。依存ルールのテストで確かめる）</td><td>3-2c-2</td></tr>
         <tr><td><code>Common</code></td><td>ApplicationErrors、SaveKind、VerdyTeamSettings、StageOutcome、MatchResultSourceSettings</td><td>Domain にないエラー（試合が見つからない、ヴェルディが未登録、重なった入力、取り込まなかった試合の理由など）、保存で何をしたか（入れた・変えた・何もしない）、ヴェルディのチームの見つけ方、試合結果の取得元の名前（取得元は1つだけ。3-2c-1）。試合後の処理の段階の結果（変えた・同じ・することがない）。段階になるユースケースは、保存しない StageAsync と、1回だけ保存する ExecuteAsync を持つ（3-2c で、いくつかの段階を1回の保存にまとめるため）。どの画面の取得も使ってよいので、Domain の Common・Matches・Teams と ITeamRepository、ExternalId だけに依存する（ScreenReadTests。3-2d-1）</td><td>3-2a、3-2b-1、3-2c-1、3-2d-1</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>Infrastructure の中身（DB の表）</h3>
+  <p class="note">変えるもの（チーム、試合など）は Domain の型を EF Core でそのまま保存し、変えない記録は行のクラスに写して保存する。ID は表ごとのシーケンスから HiLo で取り、足したときに決まる。DbContext は DI のスコープごとに1つ。無料枠の DB が止まったあとの再開のエラーは、やり直す（作業指示書の「4-1 の方針で決めたこと」）。</p>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>表</th><th>中身</th><th>ステップ</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>Teams</code>、<code>TeamExternalIds</code></td><td>チームと、取得元での ID（取得元と値の組が主キー。大文字と小文字を区別する）</td><td><span class="chip done">4-1a 済</span></td></tr>
+        <tr><td><code>Matches</code>、<code>MatchExternalIds</code></td><td>試合（シーズン、キックオフ、ホームとアウェイ、状態、スコア、中断した印）と、取得元での ID。ホームとアウェイが違う、スコアは両方そろう、状態は決めた名前だけ、の CHECK</td><td><span class="chip done">4-1a 済</span></td></tr>
+        <tr><td><code>FetchLogs</code></td><td>取得を試した記録（別の DbContext で、すぐに保存する）</td><td><span class="chip done">4-1a 済</span></td></tr>
+        <tr><td><code>Players</code>、<code>Tags</code></td><td>選手名簿と戦術タグ（D9 の最初のリストを、マイグレーションで入れる）</td><td><span class="chip">予定 4-1b</span></td></tr>
+        <tr><td><code>MyPredictions</code></td><td>自分の予想と、モデルの予想を見せたときの写し（同時の書き込みを見つける列）</td><td><span class="chip">予定 4-1b</span></td></tr>
+        <tr><td><code>MatchReviews</code> ほか</td><td>試合後のレビュー（出場の記録、採点、MVP、タグ、スタッツ）と、監査ログ（<code>AuditLogs</code>）</td><td><span class="chip">予定 4-1b</span></td></tr>
+        <tr><td><code>ModelVersions</code>、<code>Forecasts</code>、<code>TeamRatings</code>、<code>Evaluations</code>、<code>ProcessedMessages</code></td><td>モデルのバージョン（4-7 で自分が SQL で入れる）、モデルの予想、レーティングの記録、答え合わせ、処理済みのメッセージ</td><td><span class="chip">予定 4-1c</span></td></tr>
       </tbody>
     </table>
   </div>
@@ -467,6 +500,161 @@
 
 <!-- ============================================================ -->
 <section>
+  <h2>いつ、どこと連携するか（設計・まだデプロイしていない）</h2>
+  <p class="note">上の図の各部品が、どのきっかけで、どこと連携するか。縦の線が部品、横の矢印が連携（呼ぶ側 → 呼ばれる側。点線は返すもの）で、上から下へ時間が進む。Api と Functions は、Azure のサービスにマネージド ID で接続する（パスワードを使わない）。</p>
+  <figure>
+    <svg viewBox="0 0 1040 930" role="img" aria-label="いつ、どこと連携するか。A: 画面を開くと Api が Entra ID でログインさせ、ブラウザには Cookie だけを渡す。B: 予想やレビューの操作で Api が Azure SQL を読み書きする。C: タグの候補は Api がメモを AI Language に送り、マスタのタグと照らす。D: Functions のタイマーが Azure SQL を読んで終わった試合をキューに送り、予想を作り直す。1日1回、Key Vault の API キーで API-Football から日程と結果を取り、原本を Blob に、取り込みと計算し直しを Azure SQL に保存する。E: キューのメッセージを Functions が1件ずつ処理し、結果の取り込み、レーティングと予想、答え合わせの順に Azure SQL に保存して、次のメッセージをキューに送る。F: Api と Functions のログは Application Insights に送り、アラートをメールで受け取る。">
+      <defs>
+        <marker id="w-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path class="head" d="M0,0 L10,5 L0,10 z"/>
+        </marker>
+        <marker id="w-arr-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path class="head muted" d="M0,0 L10,5 L0,10 z"/>
+        </marker>
+      </defs>
+
+      <!-- きっかけごとの帯の区切り -->
+      <line class="sep" x1="6" y1="66" x2="1034" y2="66"/>
+      <line class="sep" x1="6" y1="172" x2="1034" y2="172"/>
+      <line class="sep" x1="6" y1="278" x2="1034" y2="278"/>
+      <line class="sep" x1="6" y1="384" x2="1034" y2="384"/>
+      <line class="sep" x1="6" y1="582" x2="1034" y2="582"/>
+      <line class="sep" x1="6" y1="872" x2="1034" y2="872"/>
+
+      <!-- 参加するもの（縦の線） -->
+      <line class="life" x1="56" y1="60" x2="56" y2="872"/>
+      <line class="life" x1="160" y1="60" x2="160" y2="872"/>
+      <line class="life" x1="264" y1="60" x2="264" y2="872"/>
+      <line class="life" x1="368" y1="60" x2="368" y2="872"/>
+      <line class="life" x1="472" y1="60" x2="472" y2="872"/>
+      <line class="life" x1="576" y1="60" x2="576" y2="872"/>
+      <line class="life" x1="680" y1="60" x2="680" y2="872"/>
+      <line class="life" x1="784" y1="60" x2="784" y2="872"/>
+      <line class="life" x1="888" y1="60" x2="888" y2="872"/>
+      <line class="life" x1="992" y1="60" x2="992" y2="872"/>
+      <rect class="box" x="8" y="14" width="96" height="46" rx="8"/>
+      <text class="t" x="56" y="33">自分</text>
+      <text class="s" x="56" y="50">ブラウザ</text>
+      <rect class="box" x="112" y="14" width="96" height="46" rx="8"/>
+      <text class="t" x="160" y="33">Entra ID</text>
+      <text class="s" x="160" y="50">ログイン・MFA</text>
+      <rect class="box" x="216" y="14" width="96" height="46" rx="8"/>
+      <text class="t" x="264" y="33">Api</text>
+      <text class="s" x="264" y="50">App Service F1</text>
+      <rect class="box" x="320" y="14" width="96" height="46" rx="8"/>
+      <text class="t" x="368" y="33">AI Language</text>
+      <text class="s" x="368" y="50">F0</text>
+      <rect class="box" x="424" y="14" width="96" height="46" rx="8"/>
+      <text class="t" x="472" y="33">Azure SQL</text>
+      <text class="s" x="472" y="50">無料枠</text>
+      <rect class="box" x="528" y="14" width="96" height="46" rx="8"/>
+      <text class="t" x="576" y="33">Blob</text>
+      <text class="s" x="576" y="50">原本</text>
+      <rect class="box" x="632" y="14" width="96" height="46" rx="8"/>
+      <text class="t" x="680" y="33">Key Vault</text>
+      <text class="s" x="680" y="50">API キー</text>
+      <rect class="box" x="736" y="14" width="96" height="46" rx="8"/>
+      <text class="t" x="784" y="33">Functions</text>
+      <text class="s" x="784" y="50">従量課金（Flex）</text>
+      <rect class="box" x="840" y="14" width="96" height="46" rx="8"/>
+      <text class="t" x="888" y="33">キュー</text>
+      <text class="s" x="888" y="50">Storage</text>
+      <rect class="box" x="944" y="14" width="96" height="46" rx="8"/>
+      <text class="t" x="992" y="33">API-Football</text>
+      <text class="s" x="992" y="50">外部・1日100回</text>
+
+      <!-- きっかけ -->
+      <text class="band-title start" x="14" y="84">A　画面を開いてログインする（自分が使ったとき。5-3）</text>
+      <text class="band-title start" x="14" y="190">B　予想・レビューを入れる、画面を見る（自分が使ったとき。5-5）</text>
+      <text class="band-title start" x="14" y="296">C　タグの候補を出す（ボタンを押したとき。4-4）</text>
+      <text class="band-title start" x="14" y="402">D　タイマー（Functions。間隔は D14 で決める。7-2）</text>
+      <text class="band-title start" x="14" y="600">E　キューのメッセージ（Functions。1件ずつ順に。7-3、7-4）</text>
+
+      <!-- 連携（矢印の向きは、呼ぶ側 → 呼ばれる側。点線は返すもの） -->
+      <line class="edge" x1="56" y1="104" x2="261" y2="104" marker-end="url(#w-arr)"/>
+      <text class="lbl" x="160" y="99">画面を開く</text>
+      <line class="edge" x1="264" y1="127" x2="163" y2="127" marker-end="url(#w-arr)"/>
+      <text class="lbl" x="212" y="122">ログイン（OpenID Connect・MFA）</text>
+      <line class="edge back" x1="264" y1="150" x2="59" y2="150" marker-end="url(#w-arr-m)"/>
+      <text class="lbl" x="160" y="145">セッションの Cookie だけ（トークンは渡さない）</text>
+      <line class="edge" x1="56" y1="210" x2="261" y2="210" marker-end="url(#w-arr)"/>
+      <text class="lbl" x="160" y="205">Cookie と X-CSRF ヘッダー</text>
+      <line class="edge" x1="264" y1="233" x2="469" y2="233" marker-end="url(#w-arr)"/>
+      <text class="lbl" x="368" y="228">読み書き（1回の操作で、保存は1回）</text>
+      <line class="edge" x1="56" y1="316" x2="261" y2="316" marker-end="url(#w-arr)"/>
+      <text class="lbl" x="160" y="311">メモ</text>
+      <line class="edge" x1="264" y1="339" x2="365" y2="339" marker-end="url(#w-arr)"/>
+      <text class="lbl" x="316" y="334">メモ（2,000文字まで）→ 語句</text>
+      <line class="edge" x1="264" y1="362" x2="469" y2="362" marker-end="url(#w-arr)"/>
+      <text class="lbl" x="368" y="357">マスタのタグと照らす（読むだけ）</text>
+      <line class="edge" x1="784" y1="422" x2="475" y2="422" marker-end="url(#w-arr)"/>
+      <text class="lbl" x="628" y="417">終わった試合を探す・次の試合の予想を作り直す</text>
+      <line class="edge" x1="784" y1="445" x2="885" y2="445" marker-end="url(#w-arr)"/>
+      <text class="lbl" x="836" y="440">試合ごとに「試合が終わった」</text>
+      <line class="edge" x1="784" y1="491" x2="683" y2="491" marker-end="url(#w-arr)"/>
+      <text class="lbl" x="732" y="486">API キー</text>
+      <line class="edge" x1="784" y1="514" x2="989" y2="514" marker-end="url(#w-arr)"/>
+      <text class="lbl" x="888" y="509">シーズンの日程と結果</text>
+      <line class="edge" x1="784" y1="537" x2="579" y2="537" marker-end="url(#w-arr)"/>
+      <text class="lbl" x="680" y="532">原本（すぐ保存）</text>
+      <line class="edge" x1="784" y1="560" x2="475" y2="560" marker-end="url(#w-arr)"/>
+      <text class="lbl" x="628" y="555">取り込み → レーティング → 予想 → 答え合わせ（1回で保存）</text>
+      <line class="edge" x1="888" y1="620" x2="787" y2="620" marker-end="url(#w-arr)"/>
+      <text class="lbl" x="836" y="615">①「試合が終わった」</text>
+      <line class="edge" x1="784" y1="643" x2="989" y2="643" marker-end="url(#w-arr)"/>
+      <text class="lbl" x="888" y="638">結果（同じタイマーの回で1回だけ）</text>
+      <line class="edge" x1="784" y1="666" x2="579" y2="666" marker-end="url(#w-arr)"/>
+      <text class="lbl" x="680" y="661">原本</text>
+      <line class="edge" x1="784" y1="689" x2="475" y2="689" marker-end="url(#w-arr)"/>
+      <text class="lbl" x="628" y="684">結果の取り込み＋処理済みの記録（1回で保存）</text>
+      <line class="edge" x1="784" y1="712" x2="885" y2="712" marker-end="url(#w-arr)"/>
+      <text class="lbl" x="836" y="707">②「結果を取り込んだ」</text>
+      <line class="edge" x1="888" y1="735" x2="787" y2="735" marker-end="url(#w-arr)"/>
+      <text class="lbl" x="836" y="730">②</text>
+      <line class="edge" x1="784" y1="758" x2="475" y2="758" marker-end="url(#w-arr)"/>
+      <text class="lbl" x="628" y="753">レーティングと次の試合の予想</text>
+      <line class="edge" x1="784" y1="781" x2="885" y2="781" marker-end="url(#w-arr)"/>
+      <text class="lbl" x="836" y="776">③「計算し直した」</text>
+      <line class="edge" x1="888" y1="804" x2="787" y2="804" marker-end="url(#w-arr)"/>
+      <text class="lbl" x="836" y="799">③</text>
+      <line class="edge" x1="784" y1="827" x2="475" y2="827" marker-end="url(#w-arr)"/>
+      <text class="lbl" x="628" y="822">答え合わせ</text>
+      <text class="lbl note-line start" x="14" y="254">DB が止まっていたら起こす（再開までの1分ほどを、やり直して待つ。4-1a）</text>
+      <text class="lbl note-line start" x="14" y="466">1日1回: 設定に書いたシーズンの取り込み（SyncSeason。本番を始めたときなどに、自分が手で呼ぶ取り込みも同じ）</text>
+      <text class="lbl note-line start" x="14" y="848">失敗が続いたら、ポイズンキューに移ってアラート。取得元から取れないときは、失敗にせず次のタイマーの回で取り直す</text>
+
+      <!-- いつも: ログと監視 -->
+      <text class="band-title start" x="14" y="892">F　いつも（ログと監視。5-4、9-2）</text>
+      <text class="lbl note-line start" x="14" y="916">Api と Functions のログは Application Insights へ。例外の急増、401・403 の急増、ポイズンキュー、外部 API の連続した失敗で、メールのアラート（Azure SQL は起こさない）</text>
+    </svg>
+    <figcaption>
+      Azure SQL は、どの連携でも、止まっていたら起こされる。無料枠（月10万 vCore 秒）は、DB が起きている時間で減る（使わないと15分で止まる。1回起こすと、20〜30分ほど起きている）。
+      いちばん効くのは D のタイマーの間隔で、15分より短いと DB が止まらず、数日で無料枠を使い切る（7-2 で D14 と一緒に見積もる）。
+      API-Football を呼ぶのは Functions だけ（D の1日1回と、E の「試合が終わった」。同じタイマーの回で1回まで）。Api は呼ばない。
+    </figcaption>
+  </figure>
+
+  <h3>きっかけごとのまとめ</h3>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>きっかけ</th><th>いつ</th><th>連携するもの</th><th>作るステップ</th></tr>
+      </thead>
+      <tbody>
+        <tr><td class="nowrap">A ログイン</td><td>自分が画面を開いたとき（セッションが切れていたら）</td><td>Api → Entra ID（OpenID Connect、MFA）。ブラウザには Cookie だけ</td><td>5-2、5-3</td></tr>
+        <tr><td class="nowrap">B 画面の操作</td><td>自分が予想・レビュー・マスタを入れたり、画面を見たりしたとき</td><td>Api → Azure SQL（読み書き。1回の操作で保存は1回）</td><td>4-1、5-5</td></tr>
+        <tr><td class="nowrap">C タグの候補</td><td>自分が候補のボタンを押したとき</td><td>Api → AI Language（メモ）、Azure SQL（マスタのタグ）</td><td>4-4、5-5</td></tr>
+        <tr><td class="nowrap">D タイマー</td><td>D14 で決める間隔。取り込みは1日1回</td><td>Functions → Azure SQL、キュー。1日1回は Key Vault、API-Football、Blob も</td><td>7-2</td></tr>
+        <tr><td class="nowrap">E キューの処理</td><td>試合が終わって、タイマーがメッセージを送ったとき</td><td>Functions → API-Football、Blob、Azure SQL、キュー（3段階）</td><td>7-3、7-4</td></tr>
+        <tr><td class="nowrap">F 監視</td><td>いつも</td><td>Api と Functions → Application Insights → メールのアラート</td><td>5-4、9-2</td></tr>
+        <tr><td class="nowrap">変更を出すとき</td><td>PR を作ったとき（CI）、main にマージして承認したとき（CD）</td><td>GitHub → Azure DevOps（CI はビルドと全テスト。CD は Bicep で Azure を作る → マイグレーション → Api → Functions → スモークテスト）。Azure へはワークロード ID フェデレーション（シークレットを置かない）</td><td>1-6、8-3〜8-9</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section>
   <h2>試合後の処理の流れ（設計・Phase 7）</h2>
   <figure>
     <svg viewBox="0 0 970 260" role="img" aria-label="試合後の処理の流れ。タイマーが終わった試合を見つけて、試合ごとに MatchFinished メッセージをキューに送る。結果の取り込み、計算し直し、答え合わせの順に、キューを経由して処理する。取得の記録が残る前の失敗と、取り込みのあとの処理の失敗が続いたら、メッセージはポイズンキューに移り、アラートを出す（取得元から取れないときと、取得の記録が残ったあとの失敗は、次のタイマーの回で取り直す）。">
@@ -548,21 +736,21 @@
         <tr><td><code>docs/threat-model.md</code></td><td>脅威モデル（守るもの、入口と信頼の境界、STRIDE の脅威32件と対策・テスト、受け入れるリスク）</td><td><span class="chip done">作成済み</span><span class="chip">確認済み（版 1.0）</span></td></tr>
         <tr><td><code>docs/evaluation-records/</code></td><td>評価の記録（評価手順書の11章のテンプレート）</td><td><span class="chip done">Phase 2 の完了確認（2026-11-28）</span><span class="chip done">Phase 3 の完了確認（2026-12-02）</span><span class="chip">リリース前は予定 9-4</span></td></tr>
         <tr><td><code>VerdyForecast.slnx</code></td><td>ソリューション（src と tests のフォルダ分け）</td><td><span class="chip done">作成済み</span></td></tr>
-        <tr><td><code>src/VerdyForecast.*</code>（5つ）</td><td>Domain、Application、Infrastructure、Api、Functions</td><td><span class="chip done">作成済み</span><span class="chip">Domain に Phase 2 のルールと計算、Application にポート（3-1）とユースケース（3-2a、3-2b-1、3-2b-2、3-2b-3、3-2c-1、3-2c-2、3-2d-1、3-2d-2、3-2e）と入力の検証（3-3）。ほかは空</span></td></tr>
+        <tr><td><code>src/VerdyForecast.*</code>（5つ）</td><td>Domain、Application、Infrastructure、Api、Functions</td><td><span class="chip done">作成済み</span><span class="chip">Domain に Phase 2 のルールと計算、Application にポート（3-1）とユースケース（3-2a、3-2b-1、3-2b-2、3-2b-3、3-2c-1、3-2c-2、3-2d-1、3-2d-2、3-2e）と入力の検証（3-3）。Infrastructure に EF Core の土台と、チーム・試合・取得を試した記録（4-1a）。Api と Functions は空</span></td></tr>
         <tr><td><code>src/web/</code></td><td>React＋TypeScript（Vite）</td><td><span class="chip">予定 6-1</span></td></tr>
-        <tr><td><code>tests/VerdyForecast.*</code>（6つ）</td><td>.NET のテスト（単体、結合、依存ルール）</td><td><span class="chip done">作成済み</span><span class="chip">1556件（Domain 1008、Application 504、依存ルールなど 44）</span></td></tr>
+        <tr><td><code>tests/VerdyForecast.*</code>（6つ）</td><td>.NET のテスト（単体、結合、依存ルール）</td><td><span class="chip done">作成済み</span><span class="chip">1606件（Domain 1008、Application 504、Infrastructure の結合テスト 49、依存ルールなど 45）</span></td></tr>
         <tr><td><code>tests/VerdyForecast.Domain.Tests/stryker-config.json</code></td><td>ミューテーションテスト（Stryker.NET）の設定。対象は Domain、MTP のランナー、並列数1、スコアが80%を下回ると失敗</td><td><span class="chip done">作成済み</span></td></tr>
         <tr><td><code>tests/e2e/</code></td><td>Playwright</td><td><span class="chip">予定 6-4</span></td></tr>
         <tr><td><code>Directory.Build.props</code></td><td>全プロジェクト共通の設定（.NET 10、警告をエラーに、コードスタイルをビルドで強制、ロックファイル、NuGetAudit）</td><td><span class="chip done">作成済み</span></td></tr>
-        <tr><td><code>Directory.Packages.props</code></td><td>パッケージのバージョンの一元管理（推移的な依存も固定できる）。今は5個（xunit.v3、Shouldly、Microsoft.Extensions.TimeProvider.Testing、TngTech.ArchUnitNET.xUnitV3、coverlet.MTP。どれもテスト用）</td><td><span class="chip done">作成済み</span></td></tr>
-        <tr><td><code>dotnet-tools.json</code></td><td>リポジトリ専用の .NET ツールのバージョンの固定。今は Stryker.NET 5.1.0（ミューテーションテスト）だけ。<code>dotnet tool restore</code> で入る</td><td><span class="chip done">作成済み</span></td></tr>
+        <tr><td><code>Directory.Packages.props</code></td><td>パッケージのバージョンの一元管理（推移的な依存も固定できる）。今は8個（EF Core の SqlServer と Design、テスト用の xunit.v3、Shouldly、Microsoft.Extensions.TimeProvider.Testing、TngTech.ArchUnitNET.xUnitV3、coverlet.MTP、Testcontainers.MsSql）</td><td><span class="chip done">作成済み</span></td></tr>
+        <tr><td><code>dotnet-tools.json</code></td><td>リポジトリ専用の .NET ツールのバージョンの固定。今は Stryker.NET 5.1.0（ミューテーションテスト）と dotnet-ef 10.0.15（マイグレーションを作る。EF Core と同じ版にそろえる）。<code>dotnet tool restore</code> で入る</td><td><span class="chip done">作成済み</span></td></tr>
         <tr><td><code>global.json</code></td><td>SDK を 10.0.400 以上の 10.0 系に固定。テストの実行方式は MTP</td><td><span class="chip done">作成済み</span></td></tr>
         <tr><td><code>nuget.config</code></td><td>パッケージの取得元を nuget.org だけにする（パッケージソースマッピング）</td><td><span class="chip done">作成済み</span></td></tr>
         <tr><td><code>.editorconfig</code></td><td>コードスタイル。ビルドで強制するのは、不要な using、ファイル単位の namespace、名前の規則</td><td><span class="chip done">作成済み</span></td></tr>
         <tr><td><code>.gitignore</code><br><code>.gitattributes</code></td><td>コミットしないもの（生成物、秘密情報、<code>analysis/data/</code> など）と、改行コードの統一</td><td><span class="chip done">作成済み</span></td></tr>
         <tr><td><code>**/packages.lock.json</code></td><td>各プロジェクトのロックファイル。CI では <code>--locked-mode</code> で照合する</td><td><span class="chip done">作成済み</span></td></tr>
-        <tr><td><code>pipelines/ci.yml</code></td><td>PR と main への push で動く CI（ロックファイルとの照合と脆弱性のチェック、Release ビルド、テスト、TRX の発行）。フォークからの PR はビルドしない（Azure DevOps の設定）</td><td><span class="chip done">作成済み</span><span class="chip done">Azure DevOps に登録済み</span></td></tr>
-        <tr><td><code>.github/dependabot.yml</code></td><td>NuGet の更新を週1回（月曜、日本時間）。公開から7日たっていない版は提案しない。テストのパッケージはまとめて1つの PR に</td><td><span class="chip done">作成済み</span></td></tr>
+        <tr><td><code>pipelines/ci.yml</code></td><td>PR と main への push で動く CI（ロックファイルとの照合と脆弱性のチェック、Release ビルド、テスト（Infrastructure の結合テストは SQL Server のコンテナで。4-1a）、TRX の発行）。フォークからの PR はビルドしない（Azure DevOps の設定）</td><td><span class="chip done">作成済み</span><span class="chip done">Azure DevOps に登録済み</span></td></tr>
+        <tr><td><code>.github/dependabot.yml</code></td><td>NuGet の更新を週1回（月曜、日本時間）。公開から7日たっていない版は提案しない。テストのパッケージはまとめて1つの PR に。EF Core の部品もまとめて1つの PR に（dotnet-ef は手で同じ版に）</td><td><span class="chip done">作成済み</span></td></tr>
         <tr><td><code>pipelines/cd.yml</code></td><td>インフラとアプリのデプロイ</td><td><span class="chip">予定 8-3</span></td></tr>
         <tr><td><code>infra/</code></td><td>Bicep、PSRule for Azure の設定</td><td><span class="chip">予定 8-1・8-2</span></td></tr>
         <tr><td><code>analysis/</code></td><td>自分の PC での分析（Jupyter）。<code>data/</code> はコミットしない</td><td><span class="chip">任意</span></td></tr>
@@ -580,6 +768,16 @@
         <tr><th>日付</th><th>ステップ</th><th>変わったこと</th></tr>
       </thead>
       <tbody>
+        <tr>
+          <td class="nowrap">2026-12-04</td>
+          <td class="nowrap">図の追加</td>
+          <td>「いつ、どこと連携するか」の図を追加（自分の依頼）。画面の操作、タイマー、キューのメッセージ、監視、デプロイのきっかけごとに、Api、Functions、Azure SQL、Blob、Key Vault、AI Language、Entra ID、API-Football のどこと連携するかを、時間の順に並べた（設計。まだデプロイしていない）。Azure SQL の無料枠が、DB が起きている時間で減ることも書いた。</td>
+        </tr>
+        <tr>
+          <td class="nowrap">2026-12-04</td>
+          <td class="nowrap">4-1a</td>
+          <td>Infrastructure に EF Core と SQL Server の土台を追加（4-1 は3つの PR に分け、これが1つ目）。EF Core 10.0.15 で、チームと試合は Domain の型をそのまま保存し、取得元での ID（大文字と小文字を区別）、取得を試した記録（別の DbContext ですぐに保存）の表を作った。ID は表ごとのシーケンスから HiLo で取り、足したときに決まる。DbContext は DI のスコープごとに1つで、1つのスコープで呼ぶ書き込みのユースケースは1つだけ。無料枠の DB が止まったあとの再開のエラーは、やり直す。最初のマイグレーション。結合テスト49件（Testcontainers の SQL Server 2022。ポートの約束、制約、取得を試した記録、本物の DB での取り込み）と、Infrastructure が生の SQL と値をログに出す設定を使わない依存ルールのテストを追加。CI でも結合テストを動かす。Microsoft の独自ライセンスの部品2つと、SQL Server の Developer 版のコンテナは、条件を確かめて自分が了承。方針は、反証役のエージェント4体の指摘と、それを確かめた4体の結果から決めた。次は 4-1b。</td>
+        </tr>
         <tr>
           <td class="nowrap">2026-12-02</td>
           <td class="nowrap">Phase 3 完了確認</td>

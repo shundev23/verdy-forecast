@@ -56,6 +56,12 @@ dotnet test --project tests/VerdyForecast.Domain.Tests --coverlet --coverlet-out
 # カバレッジを取る（Application）
 dotnet test --project tests/VerdyForecast.Application.Tests --coverlet --coverlet-output-format cobertura --coverlet-include "[VerdyForecast.Application]*"
 
+# マイグレーションを足す（Infrastructure。DB にはつながない。名前は内容が分かるものにする）
+dotnet tool run dotnet-ef migrations add <名前> --project src/VerdyForecast.Infrastructure --startup-project src/VerdyForecast.Infrastructure --output-dir Persistence/Migrations
+
+# モデルの変更に、マイグレーションの足し忘れがないか
+dotnet tool run dotnet-ef migrations has-pending-model-changes --project src/VerdyForecast.Infrastructure --startup-project src/VerdyForecast.Infrastructure
+
 # ミューテーションテスト（Domain。MTP 用のランナーはプレビュー機能。設定は stryker-config.json）
 dotnet tool restore
 cd tests/VerdyForecast.Domain.Tests
@@ -81,7 +87,9 @@ npx playwright test
 - 1つのテストでは1つのことを確かめる。名前は「何を・どんな条件で・どうなるか」が分かるようにする（例: `Submit_AfterKickoff_IsRejected`）。
 - 書き込みのユースケースの、入力の中の null（一覧、入れ子の入力、一覧の要素）は `input.invalid` になることを、ほかの失敗より先に返すこと（試合やタグを入れていない準備でも、見つからないのエラーにならない）と一緒に確かめる。値の上限は、ちょうどと1つ上の両方を確かめ、テストには決めた数をそのまま書く（定数を使うと、定数の値を変えたときに気づけないため。3-3）。
 - プログラムの誤り（null や定義されていない列挙値を渡すなど）で出す例外は、型と `ParamName`（どの引数か）を確かめる。メッセージの文言はテストで固定しない（開発者向けで、ログにしか出ないため。API の応答にも入れない）。ミューテーションテストで文言の書き換えが生き残っても、テストは足さずに記録に理由を書く。画面や API に出す文言は `DomainError` の Message で、こちらは形を確かめている（Domain は `DomainErrorCatalogTests`、すべての層は ArchitectureTests の `ErrorCodeTests`）。
-- Testcontainers を使うテストは、Docker Desktop が起動している必要がある。CI では Microsoft がホストする Linux のエージェントで動かす。
+- Testcontainers を使うテストは、Docker Desktop が起動している必要がある。Docker Desktop は自分が起動する（Claude Code は起動せず、止まっていたら伝えて待つ）。止まっていると `dotnet test` は失敗する（黙って飛ばさない）。CI では Microsoft がホストする Linux のエージェントで動かし、後片付けのコンテナ（Ryuk）は使わない（`TESTCONTAINERS_RYUK_DISABLED`）。
+- Infrastructure の結合テスト（4-1a）: SQL Server のコンテナは、テストの実行ごとに1つ（`TestSupport/SqlServerContainer`。イメージは CU のタグで固定し、評価手順書の月1回の確認で上げる）。SA のパスワードは実行のたびに乱数で作り、コードに書かない。接続文字列をテストの出力やログに出さない。DB はテストクラスごとに新しい名前で作り（同じ名前で作り直すと、HiLo で取った番号と重なる）、テストは1つずつ順に動かす（DB の作成とマイグレーションを同時に走らせない）。同じクラスのテストは同じ DB を使うので、テストごとに別の取得元の名前を使い、ID の値そのものや全件の数を期待値にしない。ポートは、本番と同じ DI の登録（`AddVerdyForecastSql`）から、スコープの確かめつきで取り出す。DB の制約は、Domain を通すと作れない行を、テストのコードから SQL で直接入れて確かめる（生の SQL を禁じる依存ルールのテストは、Infrastructure だけが対象で、テストのプロジェクトは対象外）。
+- Infrastructure の手での書き換え: 処理（保存前の検索、並べ方など）は src を書き換える。制約と列（照合順序、主キー、CHECK、外部キー、長さ）は、モデルではなくマイグレーションの Up を書き換える（モデルだけを変えると、マイグレーションを当てるところで全部のテストが落ちて、検出に見えるため）。DB の準備の失敗で全部が落ちたものは、検出に数えない。
 - ユースケースのテストでは、ポートのフェイクを `tests/VerdyForecast.Application.Tests/Fakes/` に手書きする（3-2 で決定）。フェイクは 3-1 のポートの約束（足したときに ID が決まる、同じユースケースで足した保存前のものも検索で返す）を守り、保存の回数と、保存していない変更の数を数える（`FakeDatabase`）。テストでは、成功したら変更のあとに1回だけ保存したこと、失敗したら何も保存せず監査ログも残さないことを確かめる。準備は `TestSupport/Harness.cs` にまとめる。
 - xUnit v3 では、取り消し（CancellationToken）を受け取るメソッドに `TestContext.Current.CancellationToken` を渡す（アナライザーの xUnit1051）。
 - 試合後の処理の段階になるユースケースは、`StageAsync` が保存しないこと（保存していない変更だけが残る）と、いくつかの段階をまとめて1回で保存できること（`StageCompositionTests`）を確かめる。することがないときは、失敗ではなく「何もしない」になることも確かめる。

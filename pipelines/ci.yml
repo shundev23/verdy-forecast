@@ -57,11 +57,15 @@ jobs:
       - script: dotnet build VerdyForecast.slnx --no-restore --configuration $(buildConfiguration) -p:ContinuousIntegrationBuild=true
         displayName: ビルド（警告はエラー）
 
+      # Infrastructure の結合テストは、Testcontainers で SQL Server のコンテナを動かす（エージェントには Docker が入っている）。
+      # 後片付け用のコンテナ（Ryuk。Docker Hub から取る）は使わない（エージェントはジョブごとに捨てられ、Docker Hub の回数制限で落ちないように）
       - script: >-
           dotnet test --solution VerdyForecast.slnx --no-build --configuration $(buildConfiguration)
           --results-directory $(Agent.TempDirectory)/TestResults
           --report-xunit-trx
         displayName: テスト
+        env:
+          TESTCONTAINERS_RYUK_DISABLED: 'true'
 
       - task: PublishTestResults@2
         displayName: テスト結果を発行

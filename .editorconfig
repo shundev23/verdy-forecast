@@ -94,6 +94,10 @@ dotnet_naming_rule.params_and_locals_camel.severity = warning
 dotnet_naming_symbols.params_and_locals.applicable_kinds = parameter, local
 dotnet_naming_style.camel.capitalization = camel_case
 
+[src/VerdyForecast.Infrastructure/Persistence/Migrations/*.cs]
+# dotnet ef が生成するマイグレーション。書式の決まり（IDE0005、IDE0161、CA1861 など）の対象から外す（手で直さない。作業指示書 4-1）
+generated_code = true
+
 [tests/**/*.cs]
 # テストの名前は「何を_条件_どうなるか」（testing.md）なので、アンダースコアを許す
 dotnet_diagnostic.CA1707.severity = none
