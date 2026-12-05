@@ -13,6 +13,16 @@ internal static class Sequences
 
     public const string MatchIds = "MatchIds";
 
+    public const string PlayerIds = "PlayerIds";
+
+    public const string TagIds = "TagIds";
+
+    /// <summary>
+    /// D9 の最初のリストの行数。マイグレーションで、決めた ID（1〜16）を表の順に入れるので、タグの採番はその次から始める
+    /// （作業指示書の「4-1b の方針で決めたこと」。結合テストの InitialTagsTests で、行と、あとから足したタグの ID を確かめる）。
+    /// </summary>
+    public const int InitialTagCount = 16;
+
     /// <summary>1回の往復で取る ID の数。</summary>
     public const int BlockSize = 10;
 
@@ -20,5 +30,7 @@ internal static class Sequences
     {
         modelBuilder.HasSequence<int>(TeamIds).IncrementsBy(BlockSize);
         modelBuilder.HasSequence<int>(MatchIds).IncrementsBy(BlockSize);
+        modelBuilder.HasSequence<int>(PlayerIds).IncrementsBy(BlockSize);
+        modelBuilder.HasSequence<int>(TagIds).StartsAt(InitialTagCount + 1).IncrementsBy(BlockSize);
     }
 }

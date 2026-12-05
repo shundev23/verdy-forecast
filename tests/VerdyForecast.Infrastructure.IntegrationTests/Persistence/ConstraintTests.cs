@@ -14,9 +14,8 @@ namespace VerdyForecast.Infrastructure.IntegrationTests.Persistence;
 /// </summary>
 public class ConstraintTests(TestDatabase database) : IClassFixture<TestDatabase>
 {
-    // SQL Server のエラー番号: 制約の違反（CHECK、外部キー）と、長すぎる値
-    private const int ConstraintViolation = 547;
-    private const int StringTruncated = 2628;
+    private const int ConstraintViolation = RawSql.ConstraintViolation;
+    private const int StringTruncated = RawSql.StringTruncated;
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -123,14 +122,7 @@ public class ConstraintTests(TestDatabase database) : IClassFixture<TestDatabase
             new SqlParameter("@homeGoals", (object?)homeGoals ?? DBNull.Value),
             new SqlParameter("@awayGoals", (object?)awayGoals ?? DBNull.Value));
 
-    private async Task ExecuteAsync(string sql, params SqlParameter[] parameters)
-    {
-        await using var connection = new SqlConnection(database.ConnectionString);
-        await connection.OpenAsync(Ct);
-        await using var command = new SqlCommand(sql, connection);
-        command.Parameters.AddRange(parameters);
-        await command.ExecuteNonQueryAsync(Ct);
-    }
+    private Task ExecuteAsync(string sql, params SqlParameter[] parameters) => RawSql.ExecuteAsync(database, sql, parameters);
 
-    private static async Task<int> RejectedAsync(Func<Task> insert) => (await Should.ThrowAsync<SqlException>(insert)).Number;
+    private static Task<int> RejectedAsync(Func<Task> insert) => RawSql.RejectedAsync(insert);
 }

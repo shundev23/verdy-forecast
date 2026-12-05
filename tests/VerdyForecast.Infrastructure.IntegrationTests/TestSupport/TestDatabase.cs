@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using VerdyForecast.Domain.Players;
 using VerdyForecast.Infrastructure.Persistence;
 
 namespace VerdyForecast.Infrastructure.IntegrationTests.TestSupport;
@@ -12,6 +13,7 @@ namespace VerdyForecast.Infrastructure.IntegrationTests.TestSupport;
 public sealed class TestDatabase(SqlServerContainer server) : IAsyncLifetime
 {
     private ServiceProvider? _services;
+    private int _lastShirtNumber;
 
     public string ConnectionString { get; } = server.ConnectionStringFor("verdy_test_" + Guid.NewGuid().ToString("N"));
 
@@ -38,4 +40,10 @@ public sealed class TestDatabase(SqlServerContainer server) : IAsyncLifetime
 
     /// <summary>1つのユースケースの実行に当たる DI のスコープ（DbContext は、スコープごとに1つ）。</summary>
     public AsyncServiceScope CreateScope() => Services.CreateAsyncScope();
+
+    /// <summary>
+    /// この DB（テストクラス）の中で重ならない背番号（在籍中の選手の背番号には一意の索引があるので、在籍中の選手を足すテストは、ここで取った番号を使う）。
+    /// 1クラスで99を超えると例外になる。
+    /// </summary>
+    public ShirtNumber NextShirtNumber() => ShirtNumber.Create(Interlocked.Increment(ref _lastShirtNumber)).Value;
 }

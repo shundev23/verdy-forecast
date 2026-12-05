@@ -16,6 +16,14 @@ public sealed class MyPrediction
     /// <summary>予想スコアの、各チームの得点の上限（作業指示書 D10。モデルが計算するスコアの分布と同じ、0〜10点）。</summary>
     public const int MaxGoals = 10;
 
+    // DB から読み戻すときだけ使う（EF Core が、ここで作ったあとに、すべての値を入れる。複合型の値は、コンストラクターの引数で受け取れないため）。
+    // ほかのコードから呼べないように private のままにする（ArchitectureTests の DomainReadBackConstructorTests）
+    private MyPrediction()
+    {
+        PredictedScore = null!;
+        EvaluationPercentages = null!;
+    }
+
     private MyPrediction(
         MatchId matchId,
         TeamOutcome choice,
