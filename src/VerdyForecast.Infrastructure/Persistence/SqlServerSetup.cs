@@ -22,8 +22,11 @@ internal static class SqlServerSetup
 
     /// <summary>
     /// 接続とやり直しを設定する。やり直しの仕組み（実行戦略）は、明示のトランザクションとは組み合わせられないので、
-    /// 保存はいつも SaveChanges の1回で行う（IUnitOfWork）。
+    /// 保存はいつも SaveChanges の1回で行う（IUnitOfWork）。実行戦略は、DB が使えないときに 503 の例外にするクラス
+    /// （<see cref="VerdyForecastExecutionStrategy"/>）で、スコープの DbContext と工場の DbContext の両方に効く。
     /// </summary>
     public static void Configure(DbContextOptionsBuilder options, string connectionString) =>
-        options.UseSqlServer(connectionString, sql => sql.EnableRetryOnFailure(MaxRetryCount, MaxRetryDelay, errorNumbersToAdd: null));
+        options.UseSqlServer(
+            connectionString,
+            sql => sql.ExecutionStrategy(dependencies => new VerdyForecastExecutionStrategy(dependencies, MaxRetryCount, MaxRetryDelay)));
 }

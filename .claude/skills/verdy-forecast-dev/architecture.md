@@ -104,6 +104,7 @@ verdy-forecast/
 - リポジトリは集約ごとに分けて、メソッドはユースケースで使うものだけにする。追加・削除・置き換えと、取り出したエンティティの変更は、`IUnitOfWork.SaveChangesAsync` を呼ぶまで保存されない（原本と取得の記録だけは、取り込みの成否にかかわらず残すため、すぐに保存する）。
 - リポジトリで足したエンティティは、足したときに ID が決まる（保存の前でも、ほかのエンティティから参照できる）。リポジトリの検索は、同じユースケースで足して、まだ保存していないものも返す。
 - 外部のサービスにつながらないなどの想定した失敗は、例外ではなく `Result` で返す（エラーは `PortErrors`）。エラー（`DomainError`）は、名前が Errors で終わるクラスのフィールドでだけ作り、Code の形は層をまたいでそろえて、重ねない（ArchitectureTests の `ErrorCodeTests`）。
+- ただし、DB の保存と読み込みの失敗のうち、同時の保存がぶつかったとき（`PersistenceConflictException`。409）と、DB が使えないとき（`PersistenceUnavailableException`。503）は、Infrastructure が `Application/Common` の例外にして投げる（ユースケースは受け止めない。HTTP の応答に直すのは 5-4 の共通の例外ハンドラー。4-1b）。どちらも `DomainError` の Code と SQL のエラー番号だけを持ち、SQL Server のエラーの文（重複したキーの値が入る）を持たない（T26）。
 - 外部から受け取るデータは、Application の record（取得元の ID と値のまま）で受け取る。Domain の型に直すのはユースケースで、そのときに値オブジェクトの作成で確かめる。
 - 時刻は `TimeProvider`（.NET 標準）を使う。テストでは `FakeTimeProvider` に差し替える。
 - 取得元を差し替えるときは、Infrastructure に新しい実装を足して、DI の登録を変える。取り込み済みのチームと試合には、新しい取得元での ID を足して結びつける（チームは名前、試合はシーズン・キックオフ・両チームで見つける）。そうしないと、同じチームと試合が二重にできる。
@@ -132,14 +133,16 @@ verdy-forecast/
 
 ## Infrastructure（ポートの実装）
 
-置き場所は `src/VerdyForecast.Infrastructure/`（作業指示書 4-1。表は 4-1a〜4-1c で足していく。決めたことは作業指示書の「4-1 の方針で決めたこと」）。
+置き場所は `src/VerdyForecast.Infrastructure/`（作業指示書 4-1。表は 4-1a、4-1b-1、4-1b-2、4-1c で足していく。決めたことは作業指示書の「4-1 の方針で決めたこと」と「4-1b の方針で決めたこと」）。
 
 - DB は `Persistence/`。DbContext は `VerdyForecastDbContext`、表ごとの設定は `Configurations/`、Domain の値オブジェクトと列の値の変換は `Conversions/`、行のクラス（Domain の型をそのまま保存しないもの）は `Rows/`、リポジトリは `Repositories/`、マイグレーションは `Migrations/`（dotnet ef で作る。前のものは作り直さない。作業指示書の「4-1 の方針で決めたこと」）。
 - DI の登録は `InfrastructureServiceCollectionExtensions.AddVerdyForecastSql`（Api と Functions の Program.cs から呼ぶ）。Infrastructure の型は、この拡張メソッドのほかは internal にする（dotnet ef が作るマイグレーションを除く）。
 - DbContext は DI のスコープごとに1つ。1つのスコープで呼ぶ書き込みのユースケースは1つだけ（保存しなかった変更はスコープに残り、次の保存で一緒に保存されるため）。API は1つの要求で1つのユースケース。続けて複数を呼ぶ入口（7-2 のタイマー）は、ユースケースごとにスコープを作る。
 - 保存は `IUnitOfWork` の SaveChanges の1回（1つのトランザクション）。一時的なエラーのやり直し（無料枠の DB が止まったあとの再開のため）と組み合わせるので、明示のトランザクションは使わない。すぐに保存する記録（取得を試した記録、4-2 の原本の記録）は、工場（IDbContextFactory）で別の DbContext を作る。
 - 足したときの ID は、表ごとのシーケンスと HiLo。リポジトリは AddAsync を使う（HiLo は、足すときに DB から番号を取ることがあるため）。HiLo の番号取りは実行戦略の外なので、やり直されない（今のユースケースは足す前に読むので、止まった DB を起こすのは、やり直しのある読む処理になる）。
-- 検索は、変更の追跡の中（同じユースケースで足したもの）も見る。一覧は、DB から読み込んでから変更の追跡の中を返す（足したものを含み、消したものを含まない）。
+- 検索は、変更の追跡の中（同じユースケースで足したもの）も見る。一覧は、DB から読み込んでから変更の追跡の中を返す（足したものを含み、消したものを含まない）。DbSet.Find と追跡つきの問い合わせは、保存の前に消したものも返すので、消せるもの（自分の予想）の検索は、状態を見て除く。
+- Domain の型をそのまま保存し、コンストラクターの引数で値を受け取れない型（複合型を持つ MyPrediction と PredictionSnapshot。4-1b-2 で MatchStats）は、EF Core が読み戻しに使う private の引数なしコンストラクターを Domain に置く（ArchitectureTests の `DomainReadBackConstructorTests`。ほかの型には置かない）。
+- 同時の保存がぶつかったときは、`EfUnitOfWork` が `PersistenceConflictException`（409）にする（rowversion の違反と、変えようとした行か消そうとした行がもうないとき（DbUpdateConcurrencyException。表を問わない）と、`ConflictConstraints` に名前を挙げた一意の索引と主キーの違反だけ。ほかの違反は DbUpdateException のまま）。DB が使えないとき（やり直しを使い切った、接続が使えなくなった（重大度20以上。保存では DbUpdateException の内側も見る）、DB が応答しない（包まれていない待ち時間切れ））は、実行戦略 `VerdyForecastExecutionStrategy` が `PersistenceUnavailableException`（503）にする（作業指示書の「4-1b の方針で決めたこと」）。
 - 生の SQL（FromSqlRaw、ExecuteSqlRaw、SqlQueryRaw、CommandText の設定、SqlCommand など）、値をログに出す設定（EnableSensitiveDataLogging）、すぐに実行される削除・更新・SQL（ExecuteDelete、ExecuteUpdate、ExecuteSql）は使わない（ArchitectureTests の `InfrastructureSqlTests`）。
 
 ## 試合後の処理の流れ（イベント駆動）

@@ -1,6 +1,9 @@
 using Microsoft.EntityFrameworkCore;
 using VerdyForecast.Domain.Common;
 using VerdyForecast.Domain.Matches;
+using VerdyForecast.Domain.Players;
+using VerdyForecast.Domain.Predictions;
+using VerdyForecast.Domain.Tags;
 using VerdyForecast.Domain.Teams;
 using VerdyForecast.Infrastructure.Persistence.Conversions;
 using VerdyForecast.Infrastructure.Persistence.Rows;
@@ -24,10 +27,24 @@ internal sealed class VerdyForecastDbContext(DbContextOptions<VerdyForecastDbCon
 
     public DbSet<FetchLogRow> FetchLogs => Set<FetchLogRow>();
 
+    public DbSet<Player> Players => Set<Player>();
+
+    public DbSet<Tag> Tags => Set<Tag>();
+
+    public DbSet<MyPrediction> MyPredictions => Set<MyPrediction>();
+
+    public DbSet<AuditLogRow> AuditLogs => Set<AuditLogRow>();
+
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
         configurationBuilder.Properties<TeamId>().HaveConversion<TeamIdConverter>();
         configurationBuilder.Properties<MatchId>().HaveConversion<MatchIdConverter>();
+        configurationBuilder.Properties<PlayerId>().HaveConversion<PlayerIdConverter>();
+        configurationBuilder.Properties<TagId>().HaveConversion<TagIdConverter>();
+        configurationBuilder.Properties<ShirtNumber>().HaveConversion<ShirtNumberConverter>();
+        configurationBuilder.Properties<TagKeywords>()
+            .HaveConversion<TagKeywordsConverter, TagKeywordsComparer>()
+            .HaveMaxLength(TagKeywordsConverter.MaxLength);
         configurationBuilder.Properties<Name>().HaveConversion<NameConverter>().HaveMaxLength(Name.MaxLength);
         configurationBuilder.Properties<Season>().HaveConversion<SeasonConverter>().HaveMaxLength(SeasonConverter.MaxLength);
         configurationBuilder.Properties<KickoffTime>().HaveConversion<KickoffTimeConverter>().HavePrecision(DateTimePrecision);

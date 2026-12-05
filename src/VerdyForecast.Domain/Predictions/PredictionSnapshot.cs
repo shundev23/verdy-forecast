@@ -5,10 +5,18 @@ namespace VerdyForecast.Domain.Predictions;
 /// <summary>
 /// 自分の予想の中身の写し。モデルの予想を初めて見せたときに残して、そのあとは変えない
 /// （答え合わせの「見る前の予想」。v3 のアンサンブルにも使う。作業指示書の 3-2b で決めたこと）。
-/// 作るのは <see cref="MyPrediction.RecordModelRevealed"/> だけ（DB から読み戻す方法は 4-1 で決める）。
+/// 作るのは <see cref="MyPrediction.RecordModelRevealed"/> だけ（DB からは、EF Core が読み戻し用のコンストラクターで読み戻す）。
 /// </summary>
 public sealed record PredictionSnapshot
 {
+    // DB から読み戻すときだけ使う（EF Core が、ここで作ったあとに、すべての値を入れる。複合型の値は、コンストラクターの引数で受け取れないため）。
+    // ほかのコードから呼べないように private のままにする（ArchitectureTests の DomainReadBackConstructorTests）
+    private PredictionSnapshot()
+    {
+        PredictedScore = null!;
+        EvaluationPercentages = null!;
+    }
+
     internal PredictionSnapshot(
         TeamOutcome choice,
         TeamScore predictedScore,
