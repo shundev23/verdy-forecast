@@ -1,3 +1,4 @@
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using VerdyForecast.Application.Ports;
@@ -63,8 +64,9 @@ public class UnitOfWorkTests(TestDatabase database) : IClassFixture<TestDatabase
     public async Task SameExternalIdNamingAConflictConstraint_StaysDbUpdateException()
     {
         // 409 にする一意の違反は、SQL Server の文の中の制約の名前で選ぶ（作業指示書の「4-1b の方針で決めたこと」）。重複したキーの値（取得元の ID）に、
-        // 409 にする制約の名前が入っていても、取得元の ID の違反は 409 にしない（取り込みのキューのやり直しに任せる）
-        var shared = new ExternalId(TestData.NewSource(), "'IX_Tags_Kind_Name' 'PK_MyPredictions'");
+        // 409 にする制約の名前が入っていても、取得元の ID の違反は 409 にしない（取り込みのキューのやり直しに任せる）。外部キーの名前（制約の違反の文と
+        // 同じ二重引用符でも）も、一意の違反では見ない
+        var shared = new ExternalId(TestData.NewSource(), "'IX_Tags_Kind_Name' 'PK_MyPredictions' \"FK_PlayerRatings_PlayerAppearances_MatchId_PlayerId\"");
         await using var first = database.CreateScope();
         await using var second = database.CreateScope();
         await first.ServiceProvider.GetRequiredService<ITeamRepository>().AddAsync(Team.Create(TestData.NameOf("先のチーム")), shared, Ct);
@@ -75,6 +77,32 @@ public class UnitOfWorkTests(TestDatabase database) : IClassFixture<TestDatabase
 
         exception.ShouldNotBeOfType<DbUpdateConcurrencyException>();
     }
+
+    // SQL Server のエラーの文のひな形（sys.messages。言語は us_english と日本語）。EfUnitOfWork は、違反した制約の名前を、エラーの文から取り出す
+    // （一意の違反は、一重引用符で囲んだ PK_ か IX_ で始まる最初の名前。制約の違反は、二重引用符で囲んだ FK_ で始まる最初の名前）。どちらの言語でも、
+    // 制約の名前は、重複したキーの値と、DB と表の名前より前に出る（2601 の us_english では表の名前が前に出るが、dbo. で始まるので当たらない）。
+    // テストの SQL Server のイメージを上げて文が変わったら、ここで落ちる（作業指示書の「4-1b-2 で決めたこと」）
+    public static TheoryData<int, int, string> ConstraintErrorMessages => new()
+    {
+        { RawSql.ConstraintViolation, UsEnglish, "The %ls statement conflicted with the %ls constraint \"%.*ls\". The conflict occurred in database \"%.*ls\", table \"%.*ls\"%ls%.*ls%ls." },
+        { RawSql.DuplicateKeyInUniqueIndex, UsEnglish, "Cannot insert duplicate key row in object '%.*ls' with unique index '%.*ls'. The duplicate key value is %ls." },
+        { RawSql.DuplicateKeyInUniqueConstraint, UsEnglish, "Violation of %ls constraint '%.*ls'. Cannot insert duplicate key in object '%.*ls'. The duplicate key value is %ls." },
+        { RawSql.ConstraintViolation, Japanese, "%1! ステートメントは %2! 制約 \"%3!\" と競合しています。競合が発生したのは、データベース \"%4!\"、テーブル \"%5!\"%6!%7!%8! です。" },
+        { RawSql.DuplicateKeyInUniqueIndex, Japanese, "一意インデックス '%2!' を含むオブジェクト '%1!' には重複するキー行を挿入できません。重複するキーの値は %3! です。" },
+        { RawSql.DuplicateKeyInUniqueConstraint, Japanese, "制約 '%2!' の %1! 違反。オブジェクト '%3!' には重複するキーを挿入できません。重複するキーの値は %4! です。" },
+    };
+
+    private const int UsEnglish = 1033;
+    private const int Japanese = 1041;
+
+    [Theory]
+    [MemberData(nameof(ConstraintErrorMessages))]
+    public async Task ConstraintErrorMessage_HasTheShapeThatEfUnitOfWorkReads(int number, int languageId, string expected) =>
+        (await RawSql.ScalarAsync(
+            database,
+            "SELECT text FROM sys.messages WHERE message_id = @number AND language_id = @language",
+            new SqlParameter("@number", number),
+            new SqlParameter("@language", languageId))).ShouldBe(expected);
 
     [Fact]
     public async Task SameMatchExternalIdFromTwoScopes_SecondSaveFails()

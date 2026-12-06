@@ -55,7 +55,10 @@ public class DependencyInjectionTests(TestDatabase database) : IClassFixture<Tes
         await using var first = database.CreateScope();
         await using var second = database.CreateScope();
 
-        foreach (var port in new[] { typeof(IPlayerRepository), typeof(ITagRepository), typeof(IMyPredictionRepository), typeof(IAuditLog) })
+        foreach (var port in new[]
+        {
+            typeof(IPlayerRepository), typeof(ITagRepository), typeof(IMyPredictionRepository), typeof(IMatchReviewRepository), typeof(IAuditLog),
+        })
         {
             first.ServiceProvider.GetRequiredService(port).ShouldBeSameAs(first.ServiceProvider.GetRequiredService(port));
             first.ServiceProvider.GetRequiredService(port).ShouldNotBeSameAs(second.ServiceProvider.GetRequiredService(port));
