@@ -49,7 +49,7 @@
 | 項目 | 決めたこと |
 |---|---|
 | アプリ | 東京ヴェルディの次の試合の、勝ち・引き分け・負けの確率と予想スコアを出して可視化する。試合後は自分の視点を記録して、学習データにする |
-| 名前 | verdy-forecast（フォルダは `C:\Users\mrnis\dev\verdy-forecast`） |
+| 名前 | verdy-forecast（フォルダは Mac の `~/dev/verdy-forecast`。2026-12-06 に、開発用 PC を Windows から Mac に移すことにした。付録 A） |
 | 使う人 | 自分1人だけ（個人用）。インターネットに公開するが、ログインできるのは自分だけ |
 | 予算 | できるだけ0円。上限は月1,000円 |
 | 技術 | C#、.NET 10（LTS）、TypeScript、React（Vite）、Azure、VS Code＋Claude Code |
@@ -552,14 +552,14 @@
 - 検索: 同じユースケースで足した保存前のものも返す（変更の追跡の中を見る）。取得元の ID での検索は、変更の追跡の中を見てから、ID の表と本体をつないだ1回の問い合わせで読む（先読みはしない。SQL の費用は、問い合わせの数ではなく、DB が起きている時間で決まるため）。
 - 表と列: 取得元の ID は TeamExternalIds と MatchExternalIds の表に持つ（取得元と値の組が主キー。照合順序は BIN2 で、大文字と小文字を区別する。取得元は50文字、値は100文字まで。長すぎる値はエラーにして、切らない）。時刻は datetimeoffset(7)（.NET の 100ns の細かさで同じ値に戻る）。列挙は名前で保存し、定義された名前だけを許す CHECK を付ける（列が BIN2 なので、大文字と小文字の違う名前も入らない。列挙に値を足したら、CHECK もマイグレーションで変わる）。Matches には、ホームとアウェイが違う CHECK、スコアは両方そろうかどちらもない CHECK、チームへの外部キー（カスケードしない）を付ける。FetchLogs の「最後の記録」は、試した日時が同じなら、あとから足したほう。
 - マイグレーション: dotnet ef は、--project と --startup-project の両方に Infrastructure を指定する（設計時の DbContext は、設定を読まず、接続文字列を持たない。作るときは DB につながない）。生成したファイルは書式の決まりの対象から外し（.editorconfig）、PR ごとに足して、前のものを作り直さない。DB に当てるのは、結合テスト、パイプライン（8-3）、開発用のローカルの DB（4-5 の手順で自分が当てる）だけ（アプリは起動時に当てない）。
-- 結合テスト: Testcontainers の SQL Server 2022（版は CU のタグで固定し、いちばん新しい CU の中の、いちばん新しい GDR のタグを使う。2026-12-05 に、Microsoft が Linux 版の CU28 を取り下げて MCR から消え、4-1b-1 の PR の CI で結合テストが落ちたので、CU27-GDR2 に変えた）。Docker Desktop は自分が起動する（Claude Code は起動せず、止まっていたら伝えて待つ）。CI でも動かす（後片付けのコンテナ Ryuk は使わない）。CI の時間（2026-12-05 に、自分が Azure DevOps で見た値）: 1回の実行は、4-1a（PR #27）で2分24秒、その前（PR #26）で1分25秒で、結合テストで59秒増えた。12月は5日までに18分使った（残り1,782分）。この調子なら月（31日）に約112分。ただし18分の多くは、4-1a より前の短い実行なので、これからは増える。多めに見て、1回が3分半（4-1c までに表とテストが増えた分）で、1日4回、毎日動いても、月に約434分（月1,800分の無料枠の約24%）で収まる。4-1b-1（PR #28）の1回は2分25秒で、結合テストが136件増えても 4-1a と変わらず、見積もりの3分半に収まる（2026-12-06 に、Claude Code が GitHub の表示（gh pr checks）で見た値。GitHub の表示は、Azure DevOps の画面との差が1秒ほどで、4-1a は2分25秒、PR #26 は1分25秒。イメージが消えて結合テストが落ちた回（1分36秒）は数えない）。これからの CI の時間は、Claude Code が gh で見る。
+- 結合テスト: Testcontainers の SQL Server 2022（版は CU のタグで固定し、いちばん新しい CU の中の、いちばん新しい GDR のタグを使う。2026-12-05 に、Microsoft が Linux 版の CU28 を取り下げて MCR から消え、4-1b-1 の PR の CI で結合テストが落ちたので、CU27-GDR2 に変えた）。Docker Desktop は自分が起動する（Claude Code は起動せず、止まっていたら伝えて待つ）。CI でも動かす（後片付けのコンテナ Ryuk は使わない）。CI の時間（2026-12-05 に、自分が Azure DevOps で見た値）: 1回の実行は、4-1a（PR #27）で2分24秒、その前（PR #26）で1分25秒で、結合テストで59秒増えた。12月は5日までに18分使った（残り1,782分）。この調子なら月（31日）に約112分。ただし18分の多くは、4-1a より前の短い実行なので、これからは増える。多めに見て、1回が3分半（4-1c までに表とテストが増えた分）で、1日4回、毎日動いても、月に約434分（月1,800分の無料枠の約24%）で収まる。4-1b-1（PR #28）の1回は2分25秒で、結合テストが136件増えても 4-1a と変わらず、見積もりの3分半に収まる（2026-12-06 に、Claude Code が GitHub の表示（gh pr checks）で見た値。GitHub の表示は、Azure DevOps の画面との差が1秒ほどで、4-1a は2分25秒、PR #26 は1分25秒。イメージが消えて結合テストが落ちた回（1分36秒）は数えない）。これからの CI の時間は、Claude Code が gh で見る。4-1b-2（PR #29）の1回は2分44秒で、結合テストが66件増えて19秒増えたが、見積もりの3分半に収まる。
 - 4-1 の行と申し送りの割り当て: 4-1a は、時刻を UTC で保存すること、足したときに決まる ID、Matches の CHECK（Phase 3 の完了確認）、チームと試合の取得元での ID の一意と、中断した印の列（3-2c）、FetchLogs（3-2c-2）、取得を試した記録の2つのポートを同じクラスで実装すること（3-2d）。4-1b-1 は、MyPrediction の読み戻し、D9、MyPredictions の rowversion（409）と写しの列、予想の ListByMatchesAsync（3-2d）、3-2e の一意の索引（在籍中の背番号、タグの種類と名前）、3-3 の列の大きさのうち名前とキーワード。4-1b-2 は、スタッツ、レビューの採点と MVP の制約と、レビューの ListByMatchesAsync（3-2d）、3-2e のレビューから選手とタグへの外部キー、3-3 の列の大きさのうちメモと走行距離、MatchReview の一覧の読み戻し（Phase 3 の完了確認）。4-1c は、Forecast の読み戻し、ModelVersions（名前の一意、「参考値」の列）、予想とレーティングと答え合わせの値を float のまま保存することと、読み戻して計算し直しても Unchanged になる結合テスト（3-2b-1、3-2b-2）、Forecasts の Elo の計算を始めたシーズン（3-2b-3）、Evaluations、RatingTable.Restore を残すか消すか（Phase 3 の完了確認）。
 - 申し送り:
   - 4-1b: Application の例外の型（一意の索引と rowversion の違反を 409、やり直しても DB が使えないときを 503 にする。直すのは 5-4 の共通の例外ハンドラー）。タグのキーワードの列の持ち方（3-3 の「キーワードは nvarchar(20)」に合わせて子の表にするか、1列にして申し送りを直すか。4-1b の方針で自分が決める）。（どちらも、下の「4-1b の方針で決めたこと」で決めて、4-1b-1 で作った）
   - 4-1c: ModelVersions は、4-7 で自分が SQL で入れる（Domain を通らない）ので、Domain の範囲の CHECK と主キーを決める。結合テストは、4-7 のひな形と同じ形の INSERT で行を入れる。置き換えたあと保存の前に読むと、新しい行だけが、ポートの約束の順で返ることを確かめる。
-  - 4-2: RawDataRecords は、FetchLogs と同じく、工場で作る別の DbContext ですぐに保存する。
+  - 4-2: RawDataRecords は、FetchLogs と同じく、工場で作る別の DbContext ですぐに保存する。ローカルで Azurite を手で動かすときは、ポートを 127.0.0.1 だけに開くかを決める（4-5 と同じ）。
   - 4-3: 取得元の ID が長すぎるとき（取得元は50文字、値は100文字を超える）と、前後に空白があるとき（SQL Server は、末尾の空白を無視して比べる）は、形式の誤りとして外す。
-  - 4-5: 開発用のローカルの DB（Docker の SQL Server を名前付きボリュームで起動する。SA のパスワードは自分が入れ、リポジトリにも compose にも書かない）と、そこにマイグレーションを当てる手順（自分が dotnet ef database update を実行する）を作る。DB は dotnet ef database update に作らせる（READ_COMMITTED_SNAPSHOT が ON になり、Azure SQL と同じになる。先に CREATE DATABASE で作るなら、ALTER DATABASE … SET READ_COMMITTED_SNAPSHOT ON も実行する）。4-7 と 6-4 は、それを前提にする。接続文字列の読み込みも 4-5。
+  - 4-5: 開発用のローカルの DB（Docker の SQL Server を名前付きボリュームで起動する。SA のパスワードは自分が入れ、リポジトリにも compose にも書かない）と、そこにマイグレーションを当てる手順（自分が dotnet ef database update を実行する）を作る。DB は dotnet ef database update に作らせる（READ_COMMITTED_SNAPSHOT が ON になり、Azure SQL と同じになる。先に CREATE DATABASE で作るなら、ALTER DATABASE … SET READ_COMMITTED_SNAPSHOT ON も実行する）。4-7 と 6-4 は、それを前提にする。接続文字列の読み込みも 4-5。Mac を持ち歩くので、ローカルの SQL Server のポートを 127.0.0.1 だけに開くかを決める（Docker Desktop は、ポートを全部のネットワークに開くのが既定。2026-12-06 の、Mac への移行の見直しで分かった）。
   - 7-2（D14）: SQL の費用は、DB が起きている時間で決まる（起きている間は約0.68 vCore 秒／秒。月10万 vCore 秒は、起きている時間で約40時間分）。無料枠の DB は15分使わないと止まる。タイマーが15分より短い間隔で DB に触れると止まらず、数日で無料枠を使い切って、翌月まで止まる。D14 と一緒に、SQL に触れる回数と、接続プールの扱いを決める。タイマーは、SyncSeason、送る試合の選択、UpdateForecast を、ユースケースごとに別のスコープで呼ぶ。
   - 8-7: アプリの ID には db_datareader と db_datawriter を付ける（HiLo の採番の NEXT VALUE FOR には、シーケンスの UPDATE が要り、db_datawriter に含まれる。表ごとに権限を付けるなら、シーケンスにも付ける）。パイプラインの ID は、マイグレーションの履歴の表と D9 の行に INSERT するので、DDL の権限だけでは足りない。
 
@@ -685,19 +685,24 @@
 |---|---|
 | VS Code と Claude Code の拡張機能 | 開発 |
 | C# Dev Kit（VS Code の拡張機能） | C# の開発とテストの実行 |
-| .NET 10 SDK | API、Functions、テスト |
+| .NET 10 SDK | API、Functions、テスト。`global.json` で、10.0.400 以上の 10.0 の SDK を使う（.NET 11 の SDK だけでは動かない） |
 | Node.js（LTS 版） | 画面、Vitest、Playwright |
-| Docker Desktop（WSL 2） | Testcontainers、ローカルの SQL Server と Azurite。個人利用は無料 |
+| Docker Desktop | Testcontainers、ローカルの SQL Server と Azurite。個人利用は無料。Windows では WSL 2 で動かす。Apple シリコンの Mac では Rosetta の設定が要る（下を参照） |
 | Azure CLI と Bicep | Azure の確認（自分だけが使う） |
 | Azure Functions Core Tools | Functions のローカル実行 |
 | Git | バージョン管理 |
+| GitHub CLI（gh） | PR を作り、CI の結果を見る（Claude Code が使う。マージには使わない） |
 | Stryker.NET（`dotnet tool`） | ミューテーションテスト |
 | EF Core のツール（dotnet-ef。`dotnet tool`） | マイグレーションを作る（4-1） |
 | Python と Jupyter（任意） | `analysis/` での分析 |
 
+- 開発用 PC は、2026-12 から Mac（MacBook Pro）。それまでは Windows 11 の PC だった（Windows だけの注意は、下の Smart App Control）。
 - バージョンは、入れるときに最新の安定版（LTS があるものは LTS 版）を確認する。
-- 秘密情報は `dotnet user-secrets` に入れる。`.env` ファイルやメモ帳に書かない。
+- 秘密情報は `dotnet user-secrets` に入れる。`.env` ファイルやメモ帳に書かない。保存場所は、Windows は `%APPDATA%\Microsoft\UserSecrets`、Mac は `~/.microsoft/usersecrets` で、どちらも Claude Code には読ませない（付録 B）。
 - Azure CLI は、自分が使うときだけ `az login` して、使い終わったら `az logout` する。
+- Apple シリコンの Mac では、Docker Desktop の設定（General）で、「Choose Virtual Machine Manager (VMM)」を「Apple Virtualization framework」（今の既定）にし、「Use Rosetta for x86_64/amd64 emulation on Apple Silicon」がオンになっていることを確かめる（Docker VMM では Rosetta が使えない）。テスト用の SQL Server のイメージは x86-64 用しかなく、Rosetta で動かすため（Microsoft の文書は、Rosetta などでの実行はテストもサポートもしていないと書いているが、Microsoft のブログが開発用に紹介している方法。Intel の Mac と Windows では要らない）。Apple は、macOS 28（macOS 27 の次）から、Rosetta を古いゲーム向けだけに縮小するとしている。Docker が Linux のコンテナに使う Rosetta が残るかは、Apple も Docker も、2026-12 の時点で示していない。使えなくなったら、結合テストを CI だけで動かすなどを、そのときに決める。
+- Mac は FileVault（ディスクの暗号化）と「Mac を探す」をオンにし、スリープから戻るときはすぐにパスワードを求める（持ち歩くので、なくしたときのため。FileVault が守るのは、電源を切ったあと）。なくしたら、「Mac を探す」でロックし、GitHub（gh と Git）と Claude Code のログインを取り消す（脅威モデルの R2）。
+- PC を移すときは、Claude Code のメモリー（`~/.claude/projects/` の下の、このプロジェクトのフォルダの `memory`）と個人の設定（`~/.claude/settings.json`）を手で移す（GitHub には入れない）。このプロジェクトのフォルダの名前は、プロジェクトのパスの英数字以外の文字（`/`、`\`、`:`、`.`、`_` など）をすべて `-` にしたもので、PC ごとに違う（Mac の `~/dev/verdy-forecast` なら `-Users-<ユーザー名>-dev-verdy-forecast`）。前の PC の名前のフォルダのまま置くと、メモリーは読み込まれない（新しい PC で、このプロジェクトのフォルダを Claude Code で一度開くと、正しい名前のフォルダができる）。コードと文書は GitHub から取り直す。user-secrets の値は移さずに、新しい PC で入れ直す。前の PC は、開発に使わないあいだ、GitHub（gh と Git）と Claude Code からログアウトしておく（脅威モデルの R2）。
 - Windows の Smart App Control（スマート アプリ コントロール）はオフにする。オンのままだと、ローカルでビルドした xUnit v3 のテスト用 exe や一部のパッケージの DLL がブロックされて、`dotnet test` が動かない（1-4 で確認）。Defender のウイルス対策と評価ベースの保護は、オンのままにする。
 
 ## 付録 B: Claude Code の権限ルール（`.claude/settings.json`）
@@ -717,8 +722,11 @@
       "PowerShell(Connect-AzAccount *)",
       "Bash(dotnet user-secrets *)",
       "PowerShell(dotnet user-secrets *)",
+      "Bash(gh pr merge *)",
+      "PowerShell(gh pr merge *)",
       "Read(~/.azure/**)",
-      "Read(~/AppData/Roaming/Microsoft/UserSecrets/**)"
+      "Read(~/AppData/Roaming/Microsoft/UserSecrets/**)",
+      "Read(~/.microsoft/usersecrets/**)"
     ],
     "ask": [
       "Bash(git commit *)",
@@ -733,7 +741,8 @@
 
 - `az`、`azd`、`func azure`、`Connect-AzAccount`: Claude Code から Azure を操作させない。
 - `dotnet user-secrets`: 秘密情報の一覧表示や書き換えをさせない（値は自分で入れる）。
-- `~/.azure` と `UserSecrets` の読み取り: Azure CLI のログイン情報と、ローカルの秘密情報を読ませない。
+- `gh pr merge`: PR をマージさせない（マージは自分がする。スキルの SKILL.md のルール5。2026-12-06 に、Mac に移すときに足した。Mac では gh がコマンドの名前で動くので、このルールに当たる）。
+- `~/.azure` と user-secrets の場所の読み取り: Azure CLI のログイン情報と、ローカルの秘密情報を読ませない。user-secrets の場所は、Windows（`~/AppData/Roaming/Microsoft/UserSecrets`）と Mac（`~/.microsoft/usersecrets`。Linux も同じ）の両方を書く（Mac の場所は、2026-12-06 に Mac に移すときに足した）。
 - `git commit` と `git push`: 実行する前に毎回確認する。
 - `disableBypassPermissionsMode`: 確認をすべて飛ばすモードを使えないようにする。
 - このルールはコマンドの文字列で判定するだけなので、`sh -c` のような別の書き方では止まらないことがある。だから「Azure CLI にログインしたままにしない」「Azure の変更はパイプラインの承認を通す」とセットで使う。

@@ -164,7 +164,7 @@
 
 <header>
   <h1>verdy-forecast 全体図</h1>
-  <p class="meta">最終更新: 2026-12-06（作業指示書 4-1b-2 が終わった時点）</p>
+  <p class="meta">最終更新: 2026-12-06（作業指示書 4-1b-2 が終わり、開発用 PC を Mac に移す準備をした時点）</p>
   <p>東京ヴェルディの次の試合について、勝ち・引き分け・負けの確率と予想スコアを出す個人用の Web アプリ。開発のステップが終わるたびに、この図を更新する。</p>
 </header>
 
@@ -277,7 +277,7 @@
 
       <rect class="box done" x="640" y="140" width="300" height="42" rx="8"/>
       <text class="t start" x="656" y="158">Infrastructure.IntegrationTests</text>
-      <text class="s start" x="656" y="174">→ Infrastructure（テスト185件・SQL Server のコンテナ）</text>
+      <text class="s start" x="656" y="174">→ Infrastructure（テスト251件・SQL Server のコンテナ）</text>
 
       <rect class="box done" x="640" y="190" width="300" height="42" rx="8"/>
       <text class="t start" x="656" y="208">Api.IntegrationTests</text>
@@ -769,6 +769,11 @@
         <tr><th>日付</th><th>ステップ</th><th>変わったこと</th></tr>
       </thead>
       <tbody>
+        <tr>
+          <td class="nowrap">2026-12-06</td>
+          <td class="nowrap">Mac への移行</td>
+          <td>開発用 PC を Windows から Mac（MacBook Pro）に移すことにした（自分の依頼）。コードと文書は GitHub から取り直し、Claude Code のメモリーと個人の設定は手で移す。Claude Code に、Mac の user-secrets の場所（<code>~/.microsoft/usersecrets</code>）も読ませない設定と、PR をマージさせない設定（<code>gh pr merge</code>）を足した。Apple シリコンの Mac では、テスト用の SQL Server のイメージ（x86-64 用だけ）を、Docker Desktop の Rosetta で動かす（Apple は macOS 28 から Rosetta を縮小するとしていて、Docker が使う Rosetta が残るかは、まだ示されていない。使えなくなったら、そのときに決める）。作業指示書の付録 A と B、スキルの testing.md、脅威モデルの R2（持ち歩くので、なくすことと、FileVault と「Mac を探す」を足した）を Mac に合わせた。この図の構成図の結合テストの件数が、4-1b-1 の185件のままだったので、251件に直した。4-1b-2 の CI の1回は2分44秒（結合テストが66件増えて19秒増え、見積もりの3分半に収まる）。次は、Mac で全部のテストを通してから 4-1c。</td>
+        </tr>
         <tr>
           <td class="nowrap">2026-12-06</td>
           <td class="nowrap">4-1b-2</td>
