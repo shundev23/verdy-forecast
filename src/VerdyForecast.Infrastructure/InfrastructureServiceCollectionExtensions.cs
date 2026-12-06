@@ -23,6 +23,10 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<IUnitOfWork, EfUnitOfWork>();
         services.AddScoped<ITeamRepository, TeamRepository>();
         services.AddScoped<IMatchRepository, MatchRepository>();
+        services.AddScoped<IPlayerRepository, PlayerRepository>();
+        services.AddScoped<ITagRepository, TagRepository>();
+        services.AddScoped<IMyPredictionRepository, MyPredictionRepository>();
+        services.AddScoped<IAuditLog, AuditLog>();
 
         // 記録を足すポートと読むだけのポートは、同じインスタンス（作業指示書 3-2d の 4-1 への申し送り）
         services.AddScoped<FetchLog>();

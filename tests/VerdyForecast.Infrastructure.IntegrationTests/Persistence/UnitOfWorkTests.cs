@@ -60,6 +60,23 @@ public class UnitOfWorkTests(TestDatabase database) : IClassFixture<TestDatabase
     }
 
     [Fact]
+    public async Task SameExternalIdNamingAConflictConstraint_StaysDbUpdateException()
+    {
+        // 409 にする一意の違反は、SQL Server の文の中の制約の名前で選ぶ（作業指示書の「4-1b の方針で決めたこと」）。重複したキーの値（取得元の ID）に、
+        // 409 にする制約の名前が入っていても、取得元の ID の違反は 409 にしない（取り込みのキューのやり直しに任せる）
+        var shared = new ExternalId(TestData.NewSource(), "'IX_Tags_Kind_Name' 'PK_MyPredictions'");
+        await using var first = database.CreateScope();
+        await using var second = database.CreateScope();
+        await first.ServiceProvider.GetRequiredService<ITeamRepository>().AddAsync(Team.Create(TestData.NameOf("先のチーム")), shared, Ct);
+        await second.ServiceProvider.GetRequiredService<ITeamRepository>().AddAsync(Team.Create(TestData.NameOf("あとのチーム")), shared, Ct);
+
+        await first.ServiceProvider.GetRequiredService<IUnitOfWork>().SaveChangesAsync(Ct);
+        var exception = await Should.ThrowAsync<DbUpdateException>(() => second.ServiceProvider.GetRequiredService<IUnitOfWork>().SaveChangesAsync(Ct));
+
+        exception.ShouldNotBeOfType<DbUpdateConcurrencyException>();
+    }
+
+    [Fact]
     public async Task SameMatchExternalIdFromTwoScopes_SecondSaveFails()
     {
         // 試合には、取得元の ID のほかに一意のものがない。同時に動いた取り込みで、同じ試合が2つできないこと（同じ保存のほかの変更が残らないことは、チームで確かめている）

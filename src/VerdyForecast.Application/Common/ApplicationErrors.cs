@@ -43,6 +43,20 @@ public static class ApplicationErrors
     /// </summary>
     public static readonly DomainError InvalidInput = new("input.invalid", "入力の形が正しくありません（一覧、入れ子の項目、一覧の要素に null が入っています）。");
 
+    /// <summary>
+    /// 保存が、ほかの操作と同時の変更とぶつかった（<see cref="PersistenceConflictException"/>。同じ予想を2つの画面で同時に変えた、
+    /// モデルの予想を見る操作と予想を消す操作が同時に来たなど）。まれに、保存をやり直した結果、実は保存できていたときにも出るので、
+    /// 読み直してもらう文にする（作業指示書の「4-1b の方針で決めたこと」）。今の状態によるので、API では 409 にする。
+    /// </summary>
+    public static readonly DomainError ChangeConflict = new("change.conflict", "ほかの操作と同時に変更されました。読み直してから、もう一度保存してください。");
+
+    /// <summary>
+    /// DB が使えない（<see cref="PersistenceUnavailableException"/>。一時的なエラーのやり直しを使い切った、DB に接続できない、接続が切れた、
+    /// DB が応答しない）。
+    /// 無料枠を使い切ったときのエラーを確実には見分けられないので、文は1つにする（作業指示書の「4-1b の方針で決めたこと」）。API では 503 にする。
+    /// </summary>
+    public static readonly DomainError DatabaseUnavailable = new("database.unavailable", "DB につながりません。今月の無料枠を使い切ったか、DB が止まっています。");
+
     // 試合結果の取り込み（3-2c）で、取り込まなかった項目の理由。取り込みの結果に入れてログに出す（API では返さない）
 
     /// <summary>取得元での状態が、どれにも当てはまらない試合（没収試合など）。</summary>

@@ -25,9 +25,8 @@ internal sealed class MatchConfiguration : IEntityTypeConfiguration<Match>
                 "CK_Matches_Score",
                 "([HomeGoals] IS NULL AND [AwayGoals] IS NULL) OR ([HomeGoals] IS NOT NULL AND [AwayGoals] IS NOT NULL)");
 
-            // 状態は、定義された名前だけ（EF Core の標準の変換は、空の文字列や数字の文字列も列挙の値として読んでしまうため）。
-            // 列の照合順序が BIN2 なので、大文字と小文字の違う名前も入らない
-            table.HasCheckConstraint("CK_Matches_Status", StatusNamesConstraint());
+            // 状態は、定義された名前だけ
+            table.HasCheckConstraint("CK_Matches_Status", CheckConstraints.DefinedNames<MatchStatus>("Status"));
         });
 
         builder.HasKey(m => m.Id);
@@ -49,10 +48,6 @@ internal sealed class MatchConfiguration : IEntityTypeConfiguration<Match>
         builder.HasOne<Team>().WithMany().HasForeignKey(m => m.HomeTeamId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Team>().WithMany().HasForeignKey(m => m.AwayTeamId).OnDelete(DeleteBehavior.Restrict);
     }
-
-    // [Status] IN (N'Scheduled', N'Postponed', N'Finished')。列挙に値を足したら、モデルの差分として新しいマイグレーションに出る
-    internal static string StatusNamesConstraint() =>
-        "[Status] IN (" + string.Join(", ", Enum.GetNames<MatchStatus>().Select(name => "N'" + name + "'")) + ")";
 }
 
 /// <summary>MatchExternalIds（取得元と値の組が主キー。試合を消さないので、カスケードしない）。</summary>

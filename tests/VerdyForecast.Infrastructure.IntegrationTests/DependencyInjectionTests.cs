@@ -1,5 +1,4 @@
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
 using VerdyForecast.Application.Ports;
 using VerdyForecast.Infrastructure.IntegrationTests.TestSupport;
@@ -41,11 +40,25 @@ public class DependencyInjectionTests(TestDatabase database) : IClassFixture<Tes
             .CreateDbContextAsync(TestContext.Current.CancellationToken);
         var scoped = scope.ServiceProvider.GetRequiredService<VerdyForecastDbContext>();
 
+        // 実行戦略は、DB が使えないときに 503 の例外にするクラス（作業指示書の「4-1b の方針で決めたこと」。変換は UnavailableTests）
         foreach (var db in new[] { scoped, fromFactory })
         {
-            var strategy = db.Database.CreateExecutionStrategy().ShouldBeAssignableTo<ExecutionStrategy>();
+            var strategy = db.Database.CreateExecutionStrategy().ShouldBeOfType<VerdyForecastExecutionStrategy>();
             strategy.RetriesOnFailure.ShouldBeTrue();
             (strategy.MaxRetryCount, strategy.MaxRetryDelay).ShouldBe((8, TimeSpan.FromSeconds(30)));
+        }
+    }
+
+    [Fact]
+    public async Task Ports_AreRegisteredPerScope()
+    {
+        await using var first = database.CreateScope();
+        await using var second = database.CreateScope();
+
+        foreach (var port in new[] { typeof(IPlayerRepository), typeof(ITagRepository), typeof(IMyPredictionRepository), typeof(IAuditLog) })
+        {
+            first.ServiceProvider.GetRequiredService(port).ShouldBeSameAs(first.ServiceProvider.GetRequiredService(port));
+            first.ServiceProvider.GetRequiredService(port).ShouldNotBeSameAs(second.ServiceProvider.GetRequiredService(port));
         }
     }
 }
