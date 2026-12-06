@@ -303,6 +303,195 @@ namespace VerdyForecast.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("VerdyForecast.Domain.Reviews.MatchReview", b =>
+                {
+                    b.Property<int>("MatchId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Memo")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.HasKey("MatchId")
+                        .HasName("PK_MatchReviews");
+
+                    b.ToTable("MatchReviews", (string)null);
+                });
+
+            modelBuilder.Entity("VerdyForecast.Domain.Reviews.MatchStats", b =>
+                {
+                    b.Property<int>("MatchId")
+                        .HasColumnType("int");
+
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "Opponent", "VerdyForecast.Domain.Reviews.MatchStats.Opponent#TeamMatchStats", b1 =>
+                        {
+                            b1.IsRequired();
+
+                            b1.Property<int?>("CornerKicks")
+                                .HasColumnType("int")
+                                .HasColumnName("OpponentCornerKicks");
+
+                            b1.Property<decimal?>("DistanceKm")
+                                .HasPrecision(6, 3)
+                                .HasColumnType("decimal(6,3)")
+                                .HasColumnName("OpponentDistanceKm");
+
+                            b1.Property<int?>("PossessionPercent")
+                                .HasColumnType("int")
+                                .HasColumnName("OpponentPossessionPercent");
+
+                            b1.Property<int?>("Shots")
+                                .HasColumnType("int")
+                                .HasColumnName("OpponentShots");
+
+                            b1.Property<int?>("ShotsOnTarget")
+                                .HasColumnType("int")
+                                .HasColumnName("OpponentShotsOnTarget");
+
+                            b1.Property<int?>("Sprints")
+                                .HasColumnType("int")
+                                .HasColumnName("OpponentSprints");
+                        });
+
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "Verdy", "VerdyForecast.Domain.Reviews.MatchStats.Verdy#TeamMatchStats", b1 =>
+                        {
+                            b1.IsRequired();
+
+                            b1.Property<int?>("CornerKicks")
+                                .HasColumnType("int")
+                                .HasColumnName("VerdyCornerKicks");
+
+                            b1.Property<decimal?>("DistanceKm")
+                                .HasPrecision(6, 3)
+                                .HasColumnType("decimal(6,3)")
+                                .HasColumnName("VerdyDistanceKm");
+
+                            b1.Property<int?>("PossessionPercent")
+                                .HasColumnType("int")
+                                .HasColumnName("VerdyPossessionPercent");
+
+                            b1.Property<int?>("Shots")
+                                .HasColumnType("int")
+                                .HasColumnName("VerdyShots");
+
+                            b1.Property<int?>("ShotsOnTarget")
+                                .HasColumnType("int")
+                                .HasColumnName("VerdyShotsOnTarget");
+
+                            b1.Property<int?>("Sprints")
+                                .HasColumnType("int")
+                                .HasColumnName("VerdySprints");
+                        });
+
+                    b.HasKey("MatchId")
+                        .HasName("PK_MatchStats");
+
+                    b.ToTable("MatchStats", (string)null);
+                });
+
+            modelBuilder.Entity("VerdyForecast.Domain.Reviews.MvpSelection", b =>
+                {
+                    b.Property<int>("MatchId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("PlayerId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsManual")
+                        .HasColumnType("bit");
+
+                    b.HasKey("MatchId", "PlayerId")
+                        .HasName("PK_MatchMvps");
+
+                    b.HasIndex("MatchId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_MatchMvps_MatchId");
+
+                    b.ToTable("MatchMvps", (string)null);
+                });
+
+            modelBuilder.Entity("VerdyForecast.Domain.Reviews.PlayerAppearance", b =>
+                {
+                    b.Property<int>("MatchId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("PlayerId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Assists")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Goals")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Minutes")
+                        .HasColumnType("int");
+
+                    b.Property<int>("OwnGoals")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("SentOff")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("YellowCards")
+                        .HasColumnType("int");
+
+                    b.HasKey("MatchId", "PlayerId")
+                        .HasName("PK_PlayerAppearances");
+
+                    b.HasIndex("PlayerId");
+
+                    b.ToTable("PlayerAppearances", (string)null);
+                });
+
+            modelBuilder.Entity("VerdyForecast.Domain.Reviews.PlayerRating", b =>
+                {
+                    b.Property<int>("MatchId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("PlayerId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal?>("Final")
+                        .HasPrecision(3, 1)
+                        .HasColumnType("decimal(3,1)");
+
+                    b.Property<decimal?>("Reference")
+                        .HasPrecision(3, 1)
+                        .HasColumnType("decimal(3,1)");
+
+                    b.HasKey("MatchId", "PlayerId")
+                        .HasName("PK_PlayerRatings");
+
+                    b.ToTable("PlayerRatings", (string)null);
+                });
+
+            modelBuilder.Entity("VerdyForecast.Domain.Reviews.ReviewTag", b =>
+                {
+                    b.Property<int>("MatchId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TagId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.HasKey("MatchId", "TagId")
+                        .HasName("PK_ReviewTags");
+
+                    b.HasIndex("TagId");
+
+                    b.ToTable("ReviewTags", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ReviewTags_Source", "[Source] IN (N'Suggested', N'Manual')");
+                        });
+                });
+
             modelBuilder.Entity("VerdyForecast.Domain.Tags.Tag", b =>
                 {
                     b.Property<int>("Id")
@@ -516,6 +705,86 @@ namespace VerdyForecast.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("VerdyForecast.Domain.Reviews.MatchReview", b =>
+                {
+                    b.HasOne("VerdyForecast.Domain.Matches.Match", null)
+                        .WithOne()
+                        .HasForeignKey("VerdyForecast.Domain.Reviews.MatchReview", "MatchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("VerdyForecast.Domain.Reviews.MatchStats", b =>
+                {
+                    b.HasOne("VerdyForecast.Domain.Reviews.MatchReview", null)
+                        .WithOne("Stats")
+                        .HasForeignKey("VerdyForecast.Domain.Reviews.MatchStats", "MatchId")
+                        .OnDelete(DeleteBehavior.ClientCascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("VerdyForecast.Domain.Reviews.MvpSelection", b =>
+                {
+                    b.HasOne("VerdyForecast.Domain.Reviews.MatchReview", null)
+                        .WithOne("Mvp")
+                        .HasForeignKey("VerdyForecast.Domain.Reviews.MvpSelection", "MatchId")
+                        .OnDelete(DeleteBehavior.ClientCascade)
+                        .IsRequired();
+
+                    b.HasOne("VerdyForecast.Domain.Reviews.PlayerAppearance", null)
+                        .WithMany()
+                        .HasForeignKey("MatchId", "PlayerId")
+                        .OnDelete(DeleteBehavior.ClientNoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_MatchMvps_PlayerAppearances_MatchId_PlayerId");
+                });
+
+            modelBuilder.Entity("VerdyForecast.Domain.Reviews.PlayerAppearance", b =>
+                {
+                    b.HasOne("VerdyForecast.Domain.Reviews.MatchReview", null)
+                        .WithMany("Appearances")
+                        .HasForeignKey("MatchId")
+                        .OnDelete(DeleteBehavior.ClientCascade)
+                        .IsRequired();
+
+                    b.HasOne("VerdyForecast.Domain.Players.Player", null)
+                        .WithMany()
+                        .HasForeignKey("PlayerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("VerdyForecast.Domain.Reviews.PlayerRating", b =>
+                {
+                    b.HasOne("VerdyForecast.Domain.Reviews.MatchReview", null)
+                        .WithMany("Ratings")
+                        .HasForeignKey("MatchId")
+                        .OnDelete(DeleteBehavior.ClientCascade)
+                        .IsRequired();
+
+                    b.HasOne("VerdyForecast.Domain.Reviews.PlayerAppearance", null)
+                        .WithMany()
+                        .HasForeignKey("MatchId", "PlayerId")
+                        .OnDelete(DeleteBehavior.ClientNoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_PlayerRatings_PlayerAppearances_MatchId_PlayerId");
+                });
+
+            modelBuilder.Entity("VerdyForecast.Domain.Reviews.ReviewTag", b =>
+                {
+                    b.HasOne("VerdyForecast.Domain.Reviews.MatchReview", null)
+                        .WithMany("Tags")
+                        .HasForeignKey("MatchId")
+                        .OnDelete(DeleteBehavior.ClientCascade)
+                        .IsRequired();
+
+                    b.HasOne("VerdyForecast.Domain.Tags.Tag", null)
+                        .WithMany()
+                        .HasForeignKey("TagId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("VerdyForecast.Infrastructure.Persistence.Rows.AuditLogItemRow", b =>
                 {
                     b.HasOne("VerdyForecast.Infrastructure.Persistence.Rows.AuditLogRow", null)
@@ -550,6 +819,19 @@ namespace VerdyForecast.Infrastructure.Persistence.Migrations
                         .HasForeignKey("TeamId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("VerdyForecast.Domain.Reviews.MatchReview", b =>
+                {
+                    b.Navigation("Appearances");
+
+                    b.Navigation("Mvp");
+
+                    b.Navigation("Ratings");
+
+                    b.Navigation("Stats");
+
+                    b.Navigation("Tags");
                 });
 
             modelBuilder.Entity("VerdyForecast.Infrastructure.Persistence.Rows.AuditLogRow", b =>

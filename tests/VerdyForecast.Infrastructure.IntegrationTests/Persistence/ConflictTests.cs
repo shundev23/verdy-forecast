@@ -18,13 +18,14 @@ namespace VerdyForecast.Infrastructure.IntegrationTests.Persistence;
 /// <summary>
 /// 同時に保存したときにだけ起きる一意の違反を、PersistenceConflictException（409）にすること（作業指示書の「4-1b の方針で決めたこと」）。
 /// アプリの決まり（RosterRule、TagNameRule、1試合に1つの予想）は、どちらの要求も「まだない」と見たあとに保存がぶつかると、DB の一意の索引と主キーで止まる。
+/// 試合後のレビューの同時の保存は、MatchReviewConflictTests。
 /// </summary>
 public class ConflictTests(TestDatabase database) : IClassFixture<TestDatabase>
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public void ConflictConstraints_AreUniqueIndexesOrPrimaryKeysOfTheModel()
+    public void ConflictConstraints_AreConstraintsOfTheModel()
     {
         // 409 にする制約は名前で選ぶので、名前を変えたら（変換が黙って効かなくなる前に）ここで落ちる。DB にはつながない
         using var db = new DesignTimeDbContextFactory().CreateDbContext([]);
@@ -35,10 +36,17 @@ public class ConflictTests(TestDatabase database) : IClassFixture<TestDatabase>
             .OfType<string>()
             .ToList();
 
-        ConflictConstraints.Errors.Keys.ShouldBeSubsetOf(uniqueNames);
+        ConflictConstraints.UniqueErrors.Keys.ShouldBeSubsetOf(uniqueNames);
 
-        // エラーの文から取り出せる名前は、主キー（PK_）と索引（IX_）だけ（EfUnitOfWork）。ほかの名前は、入れても変換が効かない
-        ConflictConstraints.Errors.Keys.ShouldAllBe(name => name.StartsWith("PK_", StringComparison.Ordinal) || name.StartsWith("IX_", StringComparison.Ordinal));
+        // 一意の違反の文から取り出せる名前は、主キー（PK_）と索引（IX_）だけ（EfUnitOfWork）。ほかの名前は、入れても変換が効かない
+        ConflictConstraints.UniqueErrors.Keys.ShouldAllBe(name => name.StartsWith("PK_", StringComparison.Ordinal) || name.StartsWith("IX_", StringComparison.Ordinal));
+
+        // 409 にする外部キーは、採点と MVP から出場の記録への外部キーのちょうど2つ（作業指示書の「4-1b の方針で決めたこと」の④）。
+        // 選手・タグ・試合・レビューへの外部キーは、プログラムの誤りなので 500 のまま
+        tables.SelectMany(table => table.ForeignKeyConstraints)
+            .Where(foreignKey => foreignKey.PrincipalTable.Name == "PlayerAppearances")
+            .Select(foreignKey => foreignKey.Name)
+            .ShouldBe(ConflictConstraints.ForeignKeyErrors.Keys, ignoreOrder: true);
     }
 
     [Fact]

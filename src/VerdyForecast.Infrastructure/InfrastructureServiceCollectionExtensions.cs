@@ -26,6 +26,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<IPlayerRepository, PlayerRepository>();
         services.AddScoped<ITagRepository, TagRepository>();
         services.AddScoped<IMyPredictionRepository, MyPredictionRepository>();
+        services.AddScoped<IMatchReviewRepository, MatchReviewRepository>();
         services.AddScoped<IAuditLog, AuditLog>();
 
         // 記録を足すポートと読むだけのポートは、同じインスタンス（作業指示書 3-2d の 4-1 への申し送り）

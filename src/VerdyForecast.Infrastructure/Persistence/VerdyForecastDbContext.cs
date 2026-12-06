@@ -3,6 +3,7 @@ using VerdyForecast.Domain.Common;
 using VerdyForecast.Domain.Matches;
 using VerdyForecast.Domain.Players;
 using VerdyForecast.Domain.Predictions;
+using VerdyForecast.Domain.Reviews;
 using VerdyForecast.Domain.Tags;
 using VerdyForecast.Domain.Teams;
 using VerdyForecast.Infrastructure.Persistence.Conversions;
@@ -33,6 +34,9 @@ internal sealed class VerdyForecastDbContext(DbContextOptions<VerdyForecastDbCon
 
     public DbSet<MyPrediction> MyPredictions => Set<MyPrediction>();
 
+    /// <summary>試合後のレビュー（子の表の出場の記録、採点、MVP、タグ、スタッツは、レビューから辿る）。</summary>
+    public DbSet<MatchReview> MatchReviews => Set<MatchReview>();
+
     public DbSet<AuditLogRow> AuditLogs => Set<AuditLogRow>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
@@ -42,6 +46,9 @@ internal sealed class VerdyForecastDbContext(DbContextOptions<VerdyForecastDbCon
         configurationBuilder.Properties<PlayerId>().HaveConversion<PlayerIdConverter>();
         configurationBuilder.Properties<TagId>().HaveConversion<TagIdConverter>();
         configurationBuilder.Properties<ShirtNumber>().HaveConversion<ShirtNumberConverter>();
+        configurationBuilder.Properties<RatingScore>()
+            .HaveConversion<RatingScoreConverter>()
+            .HavePrecision(RatingScoreConverter.Precision, RatingScoreConverter.Scale);
         configurationBuilder.Properties<TagKeywords>()
             .HaveConversion<TagKeywordsConverter, TagKeywordsComparer>()
             .HaveMaxLength(TagKeywordsConverter.MaxLength);

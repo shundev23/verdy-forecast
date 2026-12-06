@@ -52,6 +52,20 @@ internal static class RawSql
         return ExecuteAsync(database, sql, [.. columns.Select((column, i) => new SqlParameter("@p" + i, values[column] ?? DBNull.Value))]);
     }
 
+    /// <summary>1つの値を返す SQL を流す（行がなければ null。値が NULL なら DBNull）。</summary>
+    public static async Task<object?> ScalarAsync(TestDatabase database, string sql, params SqlParameter[] parameters)
+    {
+        await using var connection = new SqlConnection(database.ConnectionString);
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
+        await using var command = new SqlCommand(sql, connection);
+        command.Parameters.AddRange(parameters);
+        return await command.ExecuteScalarAsync(TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>表の、指定の試合の行の数（レビューの子の表に行があるか）。表の名前は、テストの中の決まった文字列だけを渡す。</summary>
+    public static async Task<int> CountAsync(TestDatabase database, string table, int matchId) =>
+        (int)(await ScalarAsync(database, $"SELECT COUNT(*) FROM {table} WHERE MatchId = @matchId", new SqlParameter("@matchId", matchId)))!;
+
     /// <summary>SQL が SqlException で断られることを確かめ、エラー番号を返す。</summary>
     public static async Task<int> RejectedAsync(Func<Task> execute) => (await Should.ThrowAsync<SqlException>(execute)).Number;
 

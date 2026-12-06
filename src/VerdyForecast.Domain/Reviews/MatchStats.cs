@@ -9,6 +9,14 @@ public sealed record MatchStats
 {
     public const int PossessionTotal = 100;
 
+    // DB から読み戻すときだけ使う（EF Core が、ここで作ったあとに、両チームの値を入れる。複合型の値は、コンストラクターの引数で受け取れないため）。
+    // ほかのコードから呼べないように private のままにする（ArchitectureTests の DomainReadBackConstructorTests）
+    private MatchStats()
+    {
+        Verdy = null!;
+        Opponent = null!;
+    }
+
     private MatchStats(TeamMatchStats verdy, TeamMatchStats opponent)
     {
         Verdy = verdy;

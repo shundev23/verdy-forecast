@@ -140,9 +140,9 @@ verdy-forecast/
 - DbContext は DI のスコープごとに1つ。1つのスコープで呼ぶ書き込みのユースケースは1つだけ（保存しなかった変更はスコープに残り、次の保存で一緒に保存されるため）。API は1つの要求で1つのユースケース。続けて複数を呼ぶ入口（7-2 のタイマー）は、ユースケースごとにスコープを作る。
 - 保存は `IUnitOfWork` の SaveChanges の1回（1つのトランザクション）。一時的なエラーのやり直し（無料枠の DB が止まったあとの再開のため）と組み合わせるので、明示のトランザクションは使わない。すぐに保存する記録（取得を試した記録、4-2 の原本の記録）は、工場（IDbContextFactory）で別の DbContext を作る。
 - 足したときの ID は、表ごとのシーケンスと HiLo。リポジトリは AddAsync を使う（HiLo は、足すときに DB から番号を取ることがあるため）。HiLo の番号取りは実行戦略の外なので、やり直されない（今のユースケースは足す前に読むので、止まった DB を起こすのは、やり直しのある読む処理になる）。
-- 検索は、変更の追跡の中（同じユースケースで足したもの）も見る。一覧は、DB から読み込んでから変更の追跡の中を返す（足したものを含み、消したものを含まない）。DbSet.Find と追跡つきの問い合わせは、保存の前に消したものも返すので、消せるもの（自分の予想）の検索は、状態を見て除く。
-- Domain の型をそのまま保存し、コンストラクターの引数で値を受け取れない型（複合型を持つ MyPrediction と PredictionSnapshot。4-1b-2 で MatchStats）は、EF Core が読み戻しに使う private の引数なしコンストラクターを Domain に置く（ArchitectureTests の `DomainReadBackConstructorTests`。ほかの型には置かない）。
-- 同時の保存がぶつかったときは、`EfUnitOfWork` が `PersistenceConflictException`（409）にする（rowversion の違反と、変えようとした行か消そうとした行がもうないとき（DbUpdateConcurrencyException。表を問わない）と、`ConflictConstraints` に名前を挙げた一意の索引と主キーの違反だけ。ほかの違反は DbUpdateException のまま）。DB が使えないとき（やり直しを使い切った、接続が使えなくなった（重大度20以上。保存では DbUpdateException の内側も見る）、DB が応答しない（包まれていない待ち時間切れ））は、実行戦略 `VerdyForecastExecutionStrategy` が `PersistenceUnavailableException`（503）にする（作業指示書の「4-1b の方針で決めたこと」）。
+- 検索は、変更の追跡の中（同じユースケースで足したもの）も見る。一覧は、DB から読み込んでから変更の追跡の中を返す（足したものを含み、消したものを含まない）。DbSet.Find と追跡つきの問い合わせは、保存の前に消したものも返すので、消せるもの（自分の予想）の検索は、状態を見て除く。子の表を持つもの（試合後のレビュー）は、DbSet.Find を使わず、変更の追跡の中を先に見て、なければ子の表を Include で、表ごとの問い合わせ（AsSplitQuery）で読む。一覧は、追跡していないものだけを DB から読む（読み直すと、読んだあとにほかの保存が足した子の表の行が、Domain のメソッドを通らずにレビューに入るため。4-1b-2）。
+- Domain の型をそのまま保存し、コンストラクターの引数で値を受け取れない型（複合型を持つ MyPrediction、PredictionSnapshot、MatchStats）は、EF Core が読み戻しに使う private の引数なしコンストラクターを Domain に置く（ArchitectureTests の `DomainReadBackConstructorTests`。ほかの型には置かない）。
+- 同時の保存がぶつかったときは、`EfUnitOfWork` が `PersistenceConflictException`（409）にする（rowversion の違反と、変えようとした行か消そうとした行がもうないとき（DbUpdateConcurrencyException。表を問わない）と、`ConflictConstraints` に名前を挙げた一意の索引・主キー（2601、2627）と外部キー（547）の違反だけ。ほかの違反は DbUpdateException のまま）。DB が使えないとき（やり直しを使い切った、接続が使えなくなった（重大度20以上。保存では DbUpdateException の内側も見る）、DB が応答しない（包まれていない待ち時間切れ））は、実行戦略 `VerdyForecastExecutionStrategy` が `PersistenceUnavailableException`（503）にする（作業指示書の「4-1b の方針で決めたこと」）。
 - 生の SQL（FromSqlRaw、ExecuteSqlRaw、SqlQueryRaw、CommandText の設定、SqlCommand など）、値をログに出す設定（EnableSensitiveDataLogging）、すぐに実行される削除・更新・SQL（ExecuteDelete、ExecuteUpdate、ExecuteSql）は使わない（ArchitectureTests の `InfrastructureSqlTests`）。
 
 ## 試合後の処理の流れ（イベント駆動）
