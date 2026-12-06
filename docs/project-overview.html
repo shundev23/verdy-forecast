@@ -164,7 +164,7 @@
 
 <header>
   <h1>verdy-forecast 全体図</h1>
-  <p class="meta">最終更新: 2026-12-06（作業指示書 4-1b-2 が終わり、開発用 PC を Mac に移す準備をした時点）</p>
+  <p class="meta">最終更新: 2026-12-06（開発用 PC を Mac に移し、Mac で全部のテストを通した時点）</p>
   <p>東京ヴェルディの次の試合について、勝ち・引き分け・負けの確率と予想スコアを出す個人用の Web アプリ。開発のステップが終わるたびに、この図を更新する。</p>
 </header>
 
@@ -769,6 +769,11 @@
         <tr><th>日付</th><th>ステップ</th><th>変わったこと</th></tr>
       </thead>
       <tbody>
+        <tr>
+          <td class="nowrap">2026-12-06</td>
+          <td class="nowrap">Mac の環境構築</td>
+          <td>Mac（Apple シリコン、macOS 27）に、作業指示書の付録 A のツールを入れた。全テスト1,810件が成功（Domain 1,008、Application 504、Infrastructure の結合テスト 251、依存ルールなど 47）。結合テストの SQL Server のコンテナ（x86-64 用）は、Docker Desktop の Rosetta で動いた。全部のテストは約40秒で終わった。.NET 10 SDK は Microsoft の公式のインストーラー（10.0.404。Homebrew の cask は .NET 11 も入れるので使わない）、Node.js は mise で 26 系（LTS）、git は Homebrew の版（Apple の版は、2026-11-10 に公開された脆弱性の修正が入っているか分からないため）。.NET、Functions Core Tools、Homebrew、gh、Docker Desktop のテレメトリーを切った（自分が決定。Azure CLI は自分が切る）。Docker Desktop は、新しく入れると Docker VMM（Rosetta が使えない）が既定になることがあるので、Apple Virtualization framework にする。テストのコンテナのポートが Mac の全部のネットワークに開く設定だったので、Docker Desktop の設定で、開く先を書いていないポートを 127.0.0.1 と ::1 だけに開くようにした（自分が決定。4-2 と 4-5 への申し送りを更新）。Apple の文書では、macOS 27 は、Docker が使う x86-64 の変換を内蔵していて、Rosetta 2 を入れなくてよい（この Mac には Rosetta 2 も入れていたので、なしで動くかは確かめていない）。Mac では NuGet のパッケージの署名を確かめないので、Mac で足した版は CI の restore で確かめることと、dotnet のツールは Mac では確かめていないことを、脅威モデルの T30 に書いた。作業指示書の付録 A に、Mac での入れ方と更新のしかたを書いた。次は 4-1c。</td>
+        </tr>
         <tr>
           <td class="nowrap">2026-12-06</td>
           <td class="nowrap">Mac への移行</td>
