@@ -58,6 +58,8 @@ public class DependencyInjectionTests(TestDatabase database) : IClassFixture<Tes
         foreach (var port in new[]
         {
             typeof(IPlayerRepository), typeof(ITagRepository), typeof(IMyPredictionRepository), typeof(IMatchReviewRepository), typeof(IAuditLog),
+            typeof(IModelVersionRepository), typeof(IForecastRepository), typeof(ITeamRatingRepository), typeof(IEvaluationRepository),
+            typeof(IProcessedMessageStore),
         })
         {
             first.ServiceProvider.GetRequiredService(port).ShouldBeSameAs(first.ServiceProvider.GetRequiredService(port));

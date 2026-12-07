@@ -4,7 +4,8 @@ using VerdyForecast.Domain.Matches;
 namespace VerdyForecast.Domain.Forecasting;
 
 /// <summary>
-/// モデルの予想（作業指示書の7章の Forecasts）。作るのは <see cref="MatchForecaster"/> だけ。
+/// モデルの予想（作業指示書の7章の Forecasts）。作るのは <see cref="MatchForecaster"/> だけ。DB から読み戻すときは
+/// <see cref="Restore"/> を使う（Infrastructure だけが呼ぶ）。
 /// 材料に使ったデータの時点（DataAsOf）は、必ずキックオフより前になる（データリーケージの防止）。
 /// </summary>
 public sealed class Forecast
@@ -68,6 +69,46 @@ public sealed class Forecast
     /// 作ったときに記録して、あとで古いシーズンを取り込んでも変えない（作業指示書の 3-2b-2 の方針と 3-2b-3 で決めたこと）。
     /// </summary>
     public Season EloStartSeason { get; }
+
+    /// <summary>
+    /// 保存した予想を読み戻す（Infrastructure だけが呼ぶ。ArchitectureTests の DomainReadBackFactoryTests で確かめる）。
+    /// 試合前の Elo は、差が有限でなければ失敗する（<see cref="GoalModelCoefficients.ExpectedGoalsFor"/> と同じ判定）。
+    /// 期待得点と分布は、それぞれの型が確かめたもの。いちばん確率の高いスコアと、勝ち・分け・負けの確率は、分布から計算し直す。
+    /// 材料の時点と作った日時の前後は確かめない（作るときに MatchForecaster が決めた値を、そのまま読み戻すため）。
+    /// </summary>
+    public static Result<Forecast> Restore(
+        MatchId matchId,
+        Name modelVersionName,
+        DateTimeOffset createdAt,
+        DateTimeOffset dataAsOf,
+        double homeRatingBefore,
+        double awayRatingBefore,
+        ExpectedGoals expectedGoals,
+        ScoreDistribution distribution,
+        Season eloStartSeason)
+    {
+        ArgumentNullException.ThrowIfNull(modelVersionName);
+        ArgumentNullException.ThrowIfNull(expectedGoals);
+        ArgumentNullException.ThrowIfNull(distribution);
+        ArgumentNullException.ThrowIfNull(eloStartSeason);
+
+        // 差が有限なら、どちらの値も有限。それぞれが有限でも、差があふれる値は弾く
+        if (!double.IsFinite(homeRatingBefore - awayRatingBefore))
+        {
+            return Result.Failure<Forecast>(ForecastErrors.InvalidRating);
+        }
+
+        return Result.Success(new Forecast(
+            matchId,
+            modelVersionName,
+            createdAt,
+            dataAsOf,
+            homeRatingBefore,
+            awayRatingBefore,
+            expectedGoals,
+            distribution,
+            eloStartSeason));
+    }
 
     /// <summary>
     /// Elo の慣らしのシーズン（作業指示書 D4）の予想か。Elo の計算を始めたシーズンの試合の予想は、Elo を 1500 から始めたばかりなので、

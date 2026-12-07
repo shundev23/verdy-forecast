@@ -10,7 +10,8 @@ namespace VerdyForecast.Infrastructure.Persistence.Configurations;
 /// <summary>
 /// MatchReviews（Domain の MatchReview をそのまま保存する）。1試合に1つで、試合の ID が主キー。出場の記録、採点、MVP、戦術タグ、スタッツは
 /// 子の表に持つ（作業指示書の「4-1b の方針で決めたこと」の「レビューの子の表」）。rowversion は付けない（同じレビューを2つの画面で同時に
-/// 保存したことは見つけない。別の行の変更は混ざり、同じ行の変更は後の保存が勝つ。ぶつかって起きる制約の違反だけを 409 にする。同じく④）。
+/// 保存したことは見つけない。どちらも相手の保存の前に読んだとき、同じ行の同じ列の変更は後の保存が勝ち、ほかの変更（別の行と、同じ行の
+/// 別の列）は混ざる。ぶつかって起きる制約の違反だけを 409 にする。同じく④）。
 /// </summary>
 internal sealed class MatchReviewConfiguration : IEntityTypeConfiguration<MatchReview>
 {

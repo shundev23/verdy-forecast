@@ -39,6 +39,17 @@ internal sealed class VerdyForecastDbContext(DbContextOptions<VerdyForecastDbCon
 
     public DbSet<AuditLogRow> AuditLogs => Set<AuditLogRow>();
 
+    /// <summary>モデルのバージョン（アプリは書かない。4-7 で手で INSERT する）。</summary>
+    public DbSet<ModelVersionRow> ModelVersions => Set<ModelVersionRow>();
+
+    public DbSet<ForecastRow> Forecasts => Set<ForecastRow>();
+
+    public DbSet<TeamRatingRow> TeamRatings => Set<TeamRatingRow>();
+
+    public DbSet<EvaluationRow> Evaluations => Set<EvaluationRow>();
+
+    public DbSet<ProcessedMessageRow> ProcessedMessages => Set<ProcessedMessageRow>();
+
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
         configurationBuilder.Properties<TeamId>().HaveConversion<TeamIdConverter>();
@@ -53,7 +64,14 @@ internal sealed class VerdyForecastDbContext(DbContextOptions<VerdyForecastDbCon
             .HaveConversion<TagKeywordsConverter, TagKeywordsComparer>()
             .HaveMaxLength(TagKeywordsConverter.MaxLength);
         configurationBuilder.Properties<Name>().HaveConversion<NameConverter>().HaveMaxLength(Name.MaxLength);
-        configurationBuilder.Properties<Season>().HaveConversion<SeasonConverter>().HaveMaxLength(SeasonConverter.MaxLength);
+
+        // シーズンの列は BIN2（手で流す SQL で、別の表のシーズンの列と比べられるように。照合順序の違う列どうしは比べられない。
+        // 評価手順書 9.4 の、予想の Elo を始めたシーズンと試合のシーズン。作業指示書の「4-1c で決めたこと」）
+        configurationBuilder.Properties<Season>()
+            .HaveConversion<SeasonConverter>()
+            .HaveMaxLength(SeasonConverter.MaxLength)
+            .UseCollation(SqlServerSetup.BinaryCollation);
+
         configurationBuilder.Properties<KickoffTime>().HaveConversion<KickoffTimeConverter>().HavePrecision(DateTimePrecision);
 
         // 時刻は datetimeoffset(7)（UTC のまま。.NET の 100ns の細かさで同じ値に戻る）

@@ -28,6 +28,11 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<IMyPredictionRepository, MyPredictionRepository>();
         services.AddScoped<IMatchReviewRepository, MatchReviewRepository>();
         services.AddScoped<IAuditLog, AuditLog>();
+        services.AddScoped<IModelVersionRepository, ModelVersionRepository>();
+        services.AddScoped<IForecastRepository, ForecastRepository>();
+        services.AddScoped<ITeamRatingRepository, TeamRatingRepository>();
+        services.AddScoped<IEvaluationRepository, EvaluationRepository>();
+        services.AddScoped<IProcessedMessageStore, ProcessedMessageStore>();
 
         // 記録を足すポートと読むだけのポートは、同じインスタンス（作業指示書 3-2d の 4-1 への申し送り）
         services.AddScoped<FetchLog>();

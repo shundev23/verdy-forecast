@@ -18,7 +18,7 @@ namespace VerdyForecast.Infrastructure.IntegrationTests.Persistence;
 /// <summary>
 /// 同時に保存したときにだけ起きる一意の違反を、PersistenceConflictException（409）にすること（作業指示書の「4-1b の方針で決めたこと」）。
 /// アプリの決まり（RosterRule、TagNameRule、1試合に1つの予想）は、どちらの要求も「まだない」と見たあとに保存がぶつかると、DB の一意の索引と主キーで止まる。
-/// 試合後のレビューの同時の保存は、MatchReviewConflictTests。
+/// 試合後のレビューの同時の保存は、MatchReviewConflictTests。処理済みのメッセージと、計算し直す記録（レーティング、答え合わせ）は、ModelConflictTests。
 /// </summary>
 public class ConflictTests(TestDatabase database) : IClassFixture<TestDatabase>
 {

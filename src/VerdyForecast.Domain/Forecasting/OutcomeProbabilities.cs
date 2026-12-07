@@ -61,7 +61,7 @@ public sealed record TeamOutcomeProbabilities
     internal static TeamOutcomeProbabilities FromValid(double win, double draw, double loss) => new(win, draw, loss);
 }
 
-/// <summary>3つの確率の条件（それぞれ 0〜1、合計が 1）。</summary>
+/// <summary>確率の条件（それぞれ 0〜1、合計が 1）。3つの確率と、スコアの分布（<see cref="ScoreDistribution.Restore"/>）で使う。</summary>
 internal static class ProbabilityRules
 {
     // 浮動小数点の計算の誤差を許す幅
@@ -74,5 +74,5 @@ internal static class ProbabilityRules
         && Math.Abs(first + second + third - 1.0) <= SumTolerance;
 
     // NaN も弾くため、「範囲に入っている」で書く
-    private static bool IsProbability(double value) => value >= 0 && value <= 1;
+    public static bool IsProbability(double value) => value >= 0 && value <= 1;
 }

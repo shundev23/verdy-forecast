@@ -10,8 +10,8 @@ namespace VerdyForecast.Infrastructure.Persistence;
 /// <summary>
 /// 1回のユースケースの書き込みを、1つのトランザクションで保存する（DbContext の SaveChanges の1回）。
 /// 失敗したら何も保存されない。やり直しの仕組み（SqlServerSetup）と組み合わせるため、明示のトランザクションは使わない。
-/// ほかの操作と同時の変更とぶつかったときは、<see cref="PersistenceConflictException"/>（409）にする（作業指示書の「4-1b の方針で決めたこと」と
-/// 「4-1b-2 で決めたこと」。ぶつかったとみなす制約は <see cref="ConflictConstraints"/>）。
+/// ほかの操作と同時の変更とぶつかったときは、<see cref="PersistenceConflictException"/>（409）にする（作業指示書の「4-1b の方針で決めたこと」
+/// 「4-1b-2 で決めたこと」「4-1c で決めたこと」。ぶつかったとみなす制約は <see cref="ConflictConstraints"/>）。
 /// </summary>
 internal sealed partial class EfUnitOfWork(VerdyForecastDbContext db) : IUnitOfWork
 {
