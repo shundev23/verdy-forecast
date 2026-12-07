@@ -50,6 +50,9 @@ internal sealed class VerdyForecastDbContext(DbContextOptions<VerdyForecastDbCon
 
     public DbSet<ProcessedMessageRow> ProcessedMessages => Set<ProcessedMessageRow>();
 
+    /// <summary>取得データの原本の記録（原本は Blob。工場で作る別の DbContext で、すぐに保存する）。</summary>
+    public DbSet<RawDataRecordRow> RawDataRecords => Set<RawDataRecordRow>();
+
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
         configurationBuilder.Properties<TeamId>().HaveConversion<TeamIdConverter>();
