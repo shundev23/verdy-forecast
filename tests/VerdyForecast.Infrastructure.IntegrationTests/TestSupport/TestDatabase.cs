@@ -7,10 +7,10 @@ namespace VerdyForecast.Infrastructure.IntegrationTests.TestSupport;
 
 /// <summary>
 /// テストクラスごとの DB。毎回新しい名前で作り、マイグレーションを当てる（同じ名前の DB を作り直すと、HiLo で取った番号と重なるため）。
-/// ポートは、本番と同じ DI の登録（AddVerdyForecastSql）から取り出す。同じクラスのテストは同じ DB を使うので、
+/// ポートは、本番と同じ DI の登録（AddVerdyForecastSql と AddVerdyForecastBlobStorage。Blob は Azurite）から取り出す。同じクラスのテストは同じ DB を使うので、
 /// テストごとに別の取得元の名前を使い、ID の値そのものや全件の数を期待値にしない（testing.md）。
 /// </summary>
-public sealed class TestDatabase(SqlServerContainer server) : IAsyncLifetime
+public sealed class TestDatabase(SqlServerContainer server, AzuriteStorage storage) : IAsyncLifetime
 {
     private ServiceProvider? _services;
     private int _lastShirtNumber;
@@ -24,6 +24,7 @@ public sealed class TestDatabase(SqlServerContainer server) : IAsyncLifetime
         // スコープの誤り（スコープのものをルートから取るなど）も見つけられるように、確かめつきで組み立てる
         _services = new ServiceCollection()
             .AddVerdyForecastSql(ConnectionString)
+            .AddVerdyForecastBlobStorage(storage.Client)
             .BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true });
 
         await using var scope = _services.CreateAsyncScope();

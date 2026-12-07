@@ -94,7 +94,7 @@ verdy-forecast/
 | `IAuditLog`、`IProcessedMessageStore` | 監査ログ（変わった項目は列挙型で、値とメモの本文は入れない）と、処理済みのメッセージ（二重処理の防止） | EF Core |
 | `IUnitOfWork` | 1回のユースケースの書き込みを、1つのトランザクションで保存する | EF Core |
 | `IMatchResultSource` | 全チームの試合の日程と結果の取得。受け取ること（受け取ったままのデータを返す）と、形式を確かめることを分ける | API-Football（だめなら Wikipedia や CSV に差し替える） |
-| `IRawDataStore` | 取得データの原本の保存と SHA-256 の記録（上書きしない。取り込みの成否や形式にかかわらず、すぐに保存する） | Blob Storage と SQL |
+| `IRawDataStore` | 取得データの原本の保存と SHA-256 の記録（上書きしない。取り込みの成否や形式にかかわらず、すぐに保存する。4-2a で作った） | Blob Storage と SQL（`Storage/BlobRawDataStore`） |
 | `IFetchLogReader`、`IFetchLog` | 取得を試した記録（最後に取れた日時を出して、取得元が止まっているときに「データが古い」と知らせる。最後に試した記録で、同じタイマーの回の試合後の処理が取得元を1回だけ呼ぶ。すぐに保存する）。読むメソッドだけの `IFetchLogReader` を、記録を足す `IFetchLog` が受け継ぐ。画面の取得（S7）には `IFetchLogReader` だけを渡す（3-2d） | EF Core（両方を同じクラスで） |
 | `ISourceUsageReader` | 取得元を呼んだ回数の記録を読む（画面 S7 の無料枠の使用状況。1日ごとの回数と上限。記録するのは 4-3 のクライアントで、このポートは読むだけ。3-2d） | EF Core（4-3。回数は API からも読める SQL に残す） |
 | `ITagSuggester` | 試合後のメモから、戦術タグの候補になる語句を出す（マスタにある使用中のタグだけを採るのはユースケース。AI Language は文章だけを受け取るので、スタッツは渡さない。3-2 で決定） | Azure AI Language |
@@ -133,12 +133,13 @@ verdy-forecast/
 
 ## Infrastructure（ポートの実装）
 
-置き場所は `src/VerdyForecast.Infrastructure/`（作業指示書 4-1。表は 4-1a、4-1b-1、4-1b-2、4-1c で足した。決めたことは作業指示書の「4-1 の方針で決めたこと」「4-1b の方針で決めたこと」「4-1b-2 で決めたこと」「4-1c で決めたこと」）。
+置き場所は `src/VerdyForecast.Infrastructure/`（作業指示書 4-1。表は 4-1a、4-1b-1、4-1b-2、4-1c、4-2a で足した。決めたことは作業指示書の「4-1 の方針で決めたこと」「4-1b の方針で決めたこと」「4-1b-2 で決めたこと」「4-1c で決めたこと」「4-2a で決めたこと」）。
 
 - DB は `Persistence/`。DbContext は `VerdyForecastDbContext`、表ごとの設定は `Configurations/`、Domain の値オブジェクトと列の値の変換は `Conversions/`、行のクラス（Domain の型をそのまま保存しないもの）は `Rows/`、リポジトリは `Repositories/`、マイグレーションは `Migrations/`（dotnet ef で作る。前のものは作り直さない。作業指示書の「4-1 の方針で決めたこと」）。
-- DI の登録は `InfrastructureServiceCollectionExtensions.AddVerdyForecastSql`（Api と Functions の Program.cs から呼ぶ）。Infrastructure の型は、この拡張メソッドのほかは internal にする（dotnet ef が作るマイグレーションを除く）。
+- Blob Storage は `Storage/`。原本の保存は `BlobRawDataStore`（`raw` コンテナに上書きせずに書き、場所と SHA-256 を `RawDataRecords` の表に、工場で作る別の DbContext ですぐに保存する。4-2a）。本番はマネージド ID の資格情報（`BlobServiceClient(Uri, TokenCredential)`）でつなぎ、共有キー、接続文字列、SAS は使わない。Azure.Storage のクライアント（キューも入る）は、URI と資格情報を受け取るコンストラクターでだけ作る（ArchitectureTests の `InfrastructureStorageTests`）。Blob に書いたあとは、取り消されても記録を保存する。コンテナは作らない（Bicep で作る。8-1）。
+- DI の登録は `InfrastructureServiceCollectionExtensions.AddVerdyForecastSql` と `AddVerdyForecastBlobStorage`（Blob の URI は https だけ。Api と Functions の Program.cs から呼ぶ。つなぐのは 4-5 と 8-1）。Infrastructure の型は、この拡張メソッドのほかは internal にする（dotnet ef が作るマイグレーションを除く）。
 - DbContext は DI のスコープごとに1つ。1つのスコープで呼ぶ書き込みのユースケースは1つだけ（保存しなかった変更はスコープに残り、次の保存で一緒に保存されるため）。API は1つの要求で1つのユースケース。続けて複数を呼ぶ入口（7-2 のタイマー）は、ユースケースごとにスコープを作る。
-- 保存は `IUnitOfWork` の SaveChanges の1回（1つのトランザクション）。一時的なエラーのやり直し（無料枠の DB が止まったあとの再開のため）と組み合わせるので、明示のトランザクションは使わない。すぐに保存する記録（取得を試した記録、4-2 の原本の記録）は、工場（IDbContextFactory）で別の DbContext を作る。
+- 保存は `IUnitOfWork` の SaveChanges の1回（1つのトランザクション）。一時的なエラーのやり直し（無料枠の DB が止まったあとの再開のため）と組み合わせるので、明示のトランザクションは使わない。すぐに保存する記録（取得を試した記録、4-2a の原本の記録）は、工場（IDbContextFactory）で別の DbContext を作る。
 - 足したときの ID は、表ごとのシーケンスと HiLo。リポジトリは AddAsync を使う（HiLo は、足すときに DB から番号を取ることがあるため）。HiLo の番号取りは実行戦略の外なので、やり直されない（今のユースケースは足す前に読むので、止まった DB を起こすのは、やり直しのある読む処理になる）。
 - 検索は、変更の追跡の中（同じユースケースで足したもの）も見る。一覧は、DB から読み込んでから変更の追跡の中を返す（足したものを含み、消したものを含まない）。DbSet.Find と追跡つきの問い合わせは、保存の前に消したものも返すので、消せるもの（自分の予想）の検索は、状態を見て除く。子の表を持つもの（試合後のレビュー）は、DbSet.Find を使わず、変更の追跡の中を先に見て、なければ子の表を Include で、表ごとの問い合わせ（AsSplitQuery）で読む。一覧は、追跡していないものだけを DB から読む（読み直すと、読んだあとにほかの保存が足した子の表の行が、Domain のメソッドを通らずにレビューに入るため。4-1b-2）。まとめて置き換えるもの（レーティングの記録はバージョンごと、答え合わせの結果は試合ごと）は、DB から読み込んだあと、変更の追跡の中のその分の行を消して、新しい行を足す（同じキーの「消して足す」は、EF Core が変わった列だけの UPDATE にまとめ、同じ値なら SQL を出さない。4-1c）。アプリが書かず、読むだけのもの（モデルのバージョン）は、追跡しないで読む（AsNoTracking。4-1c）。処理済みのメッセージは、DB だけを見る（保存したものだけが処理済み。4-1c）。
 - Domain の型をそのまま保存し、コンストラクターの引数で値を受け取れない型（複合型を持つ MyPrediction、PredictionSnapshot、MatchStats）は、EF Core が読み戻しに使う private の引数なしコンストラクターを Domain に置く（ArchitectureTests の `DomainReadBackConstructorTests`。ほかの型には置かない）。変えない記録（予想、モデルのバージョン、レーティングの記録、答え合わせの結果、処理済みのメッセージ）は、`Rows/` の行のクラスに写して保存し、読み戻しは Domain の作り方を通す。読み戻しのためだけの作り方（`Forecast.Restore`、`ScoreDistribution.Restore`）は Infrastructure だけが呼び、`RatingTable.Restore` は internal で src からは呼ばない（ArchitectureTests の `DomainReadBackFactoryTests`。4-1c）。
@@ -182,7 +183,7 @@ verdy-forecast/
 | 置き場所 | 中身 | ルール |
 |---|---|---|
 | Azure SQL | チーム、選手、試合、レーティング、モデルの予想、自分の予想、スタッツ、採点、MVP、タグ、メモ、評価、処理済みメッセージ、監査ログ | 時刻は UTC で保存して、画面で日本時間に変換する |
-| Blob `raw` コンテナ | API から取得したデータの原本（JSON） | `raw/{取得元}/{yyyy}/{MM}/{dd}/{ID}.json`。上書きしない。SHA-256 を SQL に記録する |
+| Blob `raw` コンテナ | API から取得したデータの原本（JSON） | `raw/{取得元}/{yyyy}/{MM}/{dd}/{取得の ID}.json`（日付は取得した日時の UTC）。上書きしない。場所、SHA-256、大きさ、中身の形式、取得した日時を SQL の `RawDataRecords` に記録する（4-2a） |
 | Blob `snapshots` コンテナ | 学習・分析に使ったデータのスナップショット（CSV） | どのデータでどのモデルを作ったか、後から辿れるようにする |
 | 自分のPC `analysis/data/` | 分析用に落としたデータ | コミットしない（.gitignore に入れる） |
 

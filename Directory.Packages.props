@@ -19,6 +19,11 @@
     <PackageVersion Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.15" />
   </ItemGroup>
 
+  <!-- Blob Storage（作業指示書 4-2a。取得データの原本。MIT）。本番はマネージド ID でつなぐ（資格情報の型 TokenCredential は、依存の Azure.Core にある） -->
+  <ItemGroup>
+    <PackageVersion Include="Azure.Storage.Blobs" Version="12.30.2" />
+  </ItemGroup>
+
   <!-- テスト。テストのパッケージは、そのプロジェクトで最初のテストを書くステップで足す（MTP では、テストが0件だと失敗扱いになるため） -->
   <ItemGroup>
     <!-- 行カバレッジ（MTP 用の Coverlet、MIT）。Phase 2 の完了確認で追加 -->
@@ -27,6 +32,8 @@
     <PackageVersion Include="Shouldly" Version="4.3.0" />
     <!-- 結合テストの SQL Server のコンテナ（MIT。4-1 で追加） -->
     <PackageVersion Include="Testcontainers.MsSql" Version="4.17.0" />
+    <!-- 結合テストの Blob Storage のエミュレーター Azurite のコンテナ（MIT。4-2a で追加） -->
+    <PackageVersion Include="Testcontainers.Azurite" Version="4.17.0" />
     <PackageVersion Include="TngTech.ArchUnitNET.xUnitV3" Version="0.13.5" />
     <PackageVersion Include="xunit.v3" Version="4.0.3" />
   </ItemGroup>

@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using VerdyForecast.Application.Common;
@@ -5,14 +6,15 @@ using VerdyForecast.Application.MatchResults;
 using VerdyForecast.Application.Ports;
 using VerdyForecast.Domain.Matches;
 using VerdyForecast.Infrastructure.IntegrationTests.TestSupport;
+using VerdyForecast.Infrastructure.Persistence;
 
 namespace VerdyForecast.Infrastructure.IntegrationTests.MatchResults;
 
 /// <summary>
-/// 試合結果の取り込み（Application の ImportSeason）を、本物の DB で動かす。取得元と原本の保存は、作り物（TestSupport。4-2、4-3 で本物にする）。
+/// 試合結果の取り込み（Application の ImportSeason）を、本物の DB と Blob（Azurite）で動かす。取得元は作り物（TestSupport。4-3 で本物にする）。
 /// 予定を取り込み、同じものをもう一度取り込むと「変わらない」、結果・日時・チーム名・中断が来ると「変わる」を、別のスコープで読み戻して確かめる。
 /// </summary>
-public class ImportSeasonTests(TestDatabase database) : IClassFixture<TestDatabase>
+public class ImportSeasonTests(TestDatabase database, AzuriteStorage storage) : IClassFixture<TestDatabase>
 {
     // 取り込む時刻（1試合目のキックオフのあと）
     private static readonly DateTimeOffset _now = new(2026, 12, 10, 0, 0, 0, TimeSpan.Zero);
@@ -56,6 +58,19 @@ public class ImportSeasonTests(TestDatabase database) : IClassFixture<TestDataba
         (suspended.WasSuspended, suspended.Kickoff).ShouldBe((true, KickoffTime.From(_secondKickoff.AddDays(7))));
         (await teams.FindByExternalIdAsync(other.Id, Ct)).ShouldNotBeNull().Name.ShouldBe(TestData.NameOf("ほかのチーム（新）"));
         (await scope.ServiceProvider.GetRequiredService<IFetchLogReader>().FindLastSuccessAsync(source.Name, Ct)).ShouldNotBeNull();
+
+        // 取り込みのたびに、受け取った原本（作り物の取得元は "{}"）が Blob に残り、記録が足される（4-2a）
+        var records = await scope.ServiceProvider.GetRequiredService<VerdyForecastDbContext>().RawDataRecords.AsNoTracking()
+            .Where(r => r.Source == source.Name)
+            .ToListAsync(Ct);
+        records.Count.ShouldBe(3);
+        records.ShouldAllBe(r => r.Sha256 == "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a" && r.Length == 2);
+        records.Select(r => r.Location).Distinct().Count().ShouldBe(3);
+        foreach (var record in records)
+        {
+            record.Location.ShouldStartWith($"raw/{source.Name}/2026/12/10/");
+            (await storage.RawContainer.GetBlobClient(record.Location["raw/".Length..]).DownloadContentAsync(Ct)).Value.Content.ToString().ShouldBe("{}");
+        }
     }
 
     // 1回の取り込みを、1つのスコープで動かす（本番の入口と同じ）
@@ -65,7 +80,7 @@ public class ImportSeasonTests(TestDatabase database) : IClassFixture<TestDataba
         var services = scope.ServiceProvider;
         var import = new ImportSeason(
             source,
-            new StubRawDataStore(),
+            services.GetRequiredService<IRawDataStore>(),
             services.GetRequiredService<IFetchLog>(),
             services.GetRequiredService<IMatchRepository>(),
             services.GetRequiredService<ITeamRepository>(),

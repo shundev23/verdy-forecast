@@ -44,7 +44,7 @@ internal sealed class ModelUseCases(AsyncServiceScope scope, VerdyTeamSettings v
         new(Get<IMatchRepository>(), Get<ITeamRepository>(), Get<IMyPredictionRepository>(), Get<IAuditLog>(), UnitOfWork, verdyTeam, clock);
 
     public ImportSeason ImportSeason(StubMatchResultSource source) =>
-        new(source, new StubRawDataStore(), Get<IFetchLog>(), Get<IMatchRepository>(), Get<ITeamRepository>(), UnitOfWork, new MatchResultSourceSettings(source.Name), clock);
+        new(source, Get<IRawDataStore>(), Get<IFetchLog>(), Get<IMatchRepository>(), Get<ITeamRepository>(), UnitOfWork, new MatchResultSourceSettings(source.Name), clock);
 
     public SyncSeason SyncSeason(StubMatchResultSource source) =>
         new(ImportSeason(source), RecalculateRatings, UpdateForecast, EvaluateMatches, Get<ITeamRepository>(), UnitOfWork, verdyTeam);

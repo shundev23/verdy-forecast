@@ -50,10 +50,3 @@ internal sealed class StubMatchResultSource(string name) : IMatchResultSource
     public Task<Result<ParsedMatchResults>> ParseAsync(RawDocument document, CancellationToken cancellationToken) =>
         Task.FromResult(Result.Success(new ParsedMatchResults([.. Matches.Where(m => m.Season == _requestedSeason)], [])));
 }
-
-/// <summary>原本の保存の作り物（Blob は 4-2 で作る）。</summary>
-internal sealed class StubRawDataStore : IRawDataStore
-{
-    public Task<RawDataRecord> SaveAsync(RawDocument document, CancellationToken cancellationToken) =>
-        Task.FromResult(new RawDataRecord(document.Source, "raw/" + document.FetchId + ".json", "0", document.FetchedAt));
-}

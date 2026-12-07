@@ -1,7 +1,11 @@
+using Azure.Core;
+using Azure.Storage.Blobs;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using VerdyForecast.Application.Ports;
 using VerdyForecast.Infrastructure.Persistence;
 using VerdyForecast.Infrastructure.Persistence.Repositories;
+using VerdyForecast.Infrastructure.Storage;
 
 namespace VerdyForecast.Infrastructure;
 
@@ -38,6 +42,40 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<FetchLog>();
         services.AddScoped<IFetchLog>(provider => provider.GetRequiredService<FetchLog>());
         services.AddScoped<IFetchLogReader>(provider => provider.GetRequiredService<FetchLog>());
+        return services;
+    }
+
+    /// <summary>
+    /// Blob Storage のポートの実装（取得データの原本。作業指示書 4-2a）を登録する。<see cref="AddVerdyForecastSql"/> のあとに呼ぶ（原本の記録を、
+    /// SQL の工場で作る DbContext で保存するため）。本番は、マネージド ID の資格情報でつなぐ（共有キーと接続文字列は使わない。security.md の A02、
+    /// 脅威モデルの T24）。URI と資格情報の読み込みは 4-5 で作る。コンテナは作らない（本番は Bicep で作る）。
+    /// </summary>
+    /// <param name="services">登録先。</param>
+    /// <param name="blobServiceUri">Blob のエンドポイント（https）。</param>
+    /// <param name="credential">資格情報（本番はマネージド ID）。</param>
+    public static IServiceCollection AddVerdyForecastBlobStorage(this IServiceCollection services, Uri blobServiceUri, TokenCredential credential)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(blobServiceUri);
+        ArgumentNullException.ThrowIfNull(credential);
+        if (blobServiceUri.Scheme != Uri.UriSchemeHttps)
+        {
+            throw new ArgumentException("Blob のエンドポイントは https にしてください。", nameof(blobServiceUri));
+        }
+
+        return services.AddVerdyForecastBlobStorage(new BlobServiceClient(blobServiceUri, credential));
+    }
+
+    /// <summary>
+    /// Blob Storage のポートの実装を、作ったクライアントで登録する（結合テストが Azurite のクライアントを渡すため。本番は資格情報を受け取るほうを使う）。
+    /// </summary>
+    internal static IServiceCollection AddVerdyForecastBlobStorage(this IServiceCollection services, BlobServiceClient client)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(client);
+        var rawContainer = client.GetBlobContainerClient(BlobRawDataStore.ContainerName);
+        services.AddScoped<IRawDataStore>(provider =>
+            new BlobRawDataStore(rawContainer, provider.GetRequiredService<IDbContextFactory<VerdyForecastDbContext>>()));
         return services;
     }
 }
