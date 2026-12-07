@@ -32,8 +32,12 @@ public sealed class RatingTable
         return new RatingTable(settings);
     }
 
-    /// <summary>保存しておいた途中の状態から、表を作り直す（前回の続きから反映するとき）。</summary>
-    public static Result<RatingTable> Restore(
+    /// <summary>
+    /// 途中の状態から表を作る。テストだけが使う（レーティングは保存した途中の状態から続けず、毎回いちばん古いシーズンから計算し直すため。
+    /// src のどこからも呼ばないことを、ArchitectureTests の DomainReadBackFactoryTests で確かめる。作業指示書の「4-1c で決めたこと」の①）。
+    /// レーティングの値が有限かは確かめない。
+    /// </summary>
+    internal static Result<RatingTable> Restore(
         EloSettings settings,
         Season season,
         IReadOnlyDictionary<TeamId, double> ratings,

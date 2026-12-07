@@ -1,3 +1,4 @@
+using VerdyForecast.Domain.Common;
 using VerdyForecast.Domain.Matches;
 
 namespace VerdyForecast.Domain.Forecasting;
@@ -8,6 +9,7 @@ public sealed record ScoreProbability(Score Score, double Probability);
 /// <summary>
 /// スコアの分布（作業指示書 D5）。各チーム0〜10点のポアソン分布をかけ合わせた 11×11 の表で、合計が 1 になるように割り戻す。
 /// 勝ち・分け・負けの確率は、この表を足し合わせて出す（数字が食い違わないように）。
+/// 保存した表は <see cref="Restore"/> で読み戻す（期待得点から計算し直さない。指数関数の結果は、OS や実行環境で最後の桁が変わりうるため）。
 /// </summary>
 public sealed class ScoreDistribution
 {
@@ -31,7 +33,10 @@ public sealed class ScoreDistribution
     /// <summary>ホームから見た、勝ち・分け・負けの確率。</summary>
     public MatchOutcomeProbabilities Outcomes { get; }
 
-    /// <summary>すべてのスコアの確率（ホームの得点、アウェイの得点の小さい順）。Forecasts に保存する材料。</summary>
+    /// <summary>
+    /// すべてのスコアの確率（ホームの得点、アウェイの得点の小さい順）。Forecasts に保存する材料で、この順の確率を
+    /// <see cref="Restore"/> に渡すと読み戻せる。
+    /// </summary>
     public IReadOnlyList<ScoreProbability> All { get; }
 
     public static ScoreDistribution FromExpectedGoals(ExpectedGoals expectedGoals)
@@ -57,6 +62,31 @@ public sealed class ScoreDistribution
         }
 
         return new ScoreDistribution(cells);
+    }
+
+    /// <summary>
+    /// 保存した表を読み戻す（Infrastructure だけが呼ぶ。ArchitectureTests の DomainReadBackFactoryTests で確かめる）。
+    /// cells は <see cref="All"/> の順（ホームの得点 × 11 + アウェイの得点）の確率の121個。数が違うか、0〜1 でない確率があるか、
+    /// 合計が 1 でない（計算の誤差の幅を超える）と失敗する。渡された一覧は写して持つ（あとで一覧が変わっても、分布は変わらない）。
+    /// 勝ち・分け・負けの確率は、写した確率から計算し直す。合計は、この3つの確率の合計で確かめ（121個の合計と同じ）、3つの確率も、
+    /// それぞれ 0〜1 でなければ失敗する（合計の誤差の幅の分だけ、足し合わせが 1 を超えうるため。
+    /// <see cref="MatchOutcomeProbabilities.Create"/> と同じ条件）。
+    /// </summary>
+    public static Result<ScoreDistribution> Restore(IReadOnlyList<double> cells)
+    {
+        ArgumentNullException.ThrowIfNull(cells);
+
+        double[] copy = [.. cells];
+        if (copy.Length != Size * Size || !copy.All(ProbabilityRules.IsProbability))
+        {
+            return Result.Failure<ScoreDistribution>(ForecastErrors.InvalidProbabilities);
+        }
+
+        var distribution = new ScoreDistribution(copy);
+        var outcomes = distribution.Outcomes;
+        return ProbabilityRules.AreValid(outcomes.HomeWin, outcomes.Draw, outcomes.AwayWin)
+            ? Result.Success(distribution)
+            : Result.Failure<ScoreDistribution>(ForecastErrors.InvalidProbabilities);
     }
 
     /// <summary>指定したスコア（ホームの得点、アウェイの得点。各0〜10）の確率。</summary>

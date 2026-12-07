@@ -79,6 +79,11 @@ public class NullArgumentTests
         ("ModelVersion.SelectFor", "kickoff", () => ModelVersion.SelectFor(null!, [])),
         ("ModelVersion.SelectFor", "versions", () => ModelVersion.SelectFor(Make.KickoffAt(), null!)),
         ("ScoreDistribution.FromExpectedGoals", "expectedGoals", () => ScoreDistribution.FromExpectedGoals(null!)),
+        ("ScoreDistribution.Restore", "cells", () => ScoreDistribution.Restore(null!)),
+        ("Forecast.Restore", "modelVersionName", () => Forecast.Restore(default, null!, _beforeKickoff, _beforeKickoff, 1500, 1500, Goals(), Distribution(), Make.SeasonOf())),
+        ("Forecast.Restore", "expectedGoals", () => Forecast.Restore(default, Make.NameOf(), _beforeKickoff, _beforeKickoff, 1500, 1500, null!, Distribution(), Make.SeasonOf())),
+        ("Forecast.Restore", "distribution", () => Forecast.Restore(default, Make.NameOf(), _beforeKickoff, _beforeKickoff, 1500, 1500, Goals(), null!, Make.SeasonOf())),
+        ("Forecast.Restore", "eloStartSeason", () => Forecast.Restore(default, Make.NameOf(), _beforeKickoff, _beforeKickoff, 1500, 1500, Goals(), Distribution(), null!)),
 
         // 試合
         ("Match.Schedule", "season", () => Match.Schedule(null!, Make.KickoffAt(), _verdy, _opponent)),
@@ -120,6 +125,8 @@ public class NullArgumentTests
         ("Elo.HomeRatingChange", "score", () => Elo.HomeRatingChange(1500, 1500, null!, EloSettings.Default)),
         ("Elo.HomeRatingChange", "settings", () => Elo.HomeRatingChange(1500, 1500, Make.ScoreOf(1, 0), null!)),
         ("RatingTable.Create", "settings", () => RatingTable.Create(null!)),
+
+        // RatingTable.Restore は internal（テストだけが使う。作業指示書の「4-1c で決めたこと」の①）
         ("RatingTable.Restore", "settings", () => RatingTable.Restore(null!, Make.SeasonOf(), TwoTeamRatings(), null)),
         ("RatingTable.Restore", "season", () => RatingTable.Restore(EloSettings.Default, null!, TwoTeamRatings(), null)),
         ("RatingTable.Restore", "ratings", () => RatingTable.Restore(EloSettings.Default, Make.SeasonOf(), null!, null)),
@@ -195,6 +202,10 @@ public class NullArgumentTests
     private static Tag NewTag() => Tag.Create(Make.NameOf(), TagKind.Good, TagKeywords.None);
 
     private static GoalModelCoefficients Coefficients() => GoalModelCoefficients.Create(0.3, 0.1, 0.12).ShouldSucceed();
+
+    private static ExpectedGoals Goals() => ExpectedGoals.Create(1.5, 1.0).ShouldSucceed();
+
+    private static ScoreDistribution Distribution() => ScoreDistribution.FromExpectedGoals(Goals());
 
     // 予想の試合のキックオフより前の時計で作る
     private static Forecast ForecastScenarioForecast()

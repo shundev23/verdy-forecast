@@ -17,6 +17,9 @@ internal static class Sequences
 
     public const string TagIds = "TagIds";
 
+    /// <summary>モデルの予想の ID（Domain にはない。作った日時が同じ予想の、並びの順を決める）。</summary>
+    public const string ForecastIds = "ForecastIds";
+
     /// <summary>
     /// D9 の最初のリストの行数。マイグレーションで、決めた ID（1〜16）を表の順に入れるので、タグの採番はその次から始める
     /// （作業指示書の「4-1b の方針で決めたこと」。結合テストの InitialTagsTests で、行と、あとから足したタグの ID を確かめる）。
@@ -32,5 +35,6 @@ internal static class Sequences
         modelBuilder.HasSequence<int>(MatchIds).IncrementsBy(BlockSize);
         modelBuilder.HasSequence<int>(PlayerIds).IncrementsBy(BlockSize);
         modelBuilder.HasSequence<int>(TagIds).StartsAt(InitialTagCount + 1).IncrementsBy(BlockSize);
+        modelBuilder.HasSequence<int>(ForecastIds).IncrementsBy(BlockSize);
     }
 }

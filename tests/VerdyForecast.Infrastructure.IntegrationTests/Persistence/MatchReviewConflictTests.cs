@@ -207,7 +207,7 @@ public class MatchReviewConflictTests(TestDatabase database) : IClassFixture<Tes
     public async Task AppearanceChangedAfterItWasRemoved_IsConflict()
     {
         // rowversion のない子の表でも、片方が消した行をもう片方が変えると、0行の UPDATE（DbUpdateConcurrencyException）で 409 になる
-        // （④の「同じ行の変更は後の保存が勝つ」の例外）
+        // （④の「後の保存が勝つ」の例外）
         var (matchId, players) = await SaveReviewAsync(appearances: 2);
         await using var first = database.CreateScope();
         await using var second = database.CreateScope();

@@ -23,6 +23,9 @@ namespace VerdyForecast.Infrastructure.Persistence.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.HasSequence<int>("ForecastIds")
+                .IncrementsBy(10);
+
             modelBuilder.HasSequence<int>("MatchIds")
                 .IncrementsBy(10);
 
@@ -607,6 +610,61 @@ namespace VerdyForecast.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("VerdyForecast.Infrastructure.Persistence.Rows.EvaluationRow", b =>
+                {
+                    b.Property<int>("MatchId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Subject")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<double>("Brier")
+                        .HasColumnType("float");
+
+                    b.Property<bool?>("ExactScore")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTimeOffset?>("ForecastCreatedAt")
+                        .HasPrecision(7)
+                        .HasColumnType("datetimeoffset(7)");
+
+                    b.Property<DateTimeOffset?>("ForecastDataAsOf")
+                        .HasPrecision(7)
+                        .HasColumnType("datetimeoffset(7)");
+
+                    b.Property<bool?>("GoalDifference")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("Hit")
+                        .HasColumnType("bit");
+
+                    b.Property<double>("LogLoss")
+                        .HasColumnType("float");
+
+                    b.Property<string>("ModelVersionName")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<double>("Rps")
+                        .HasColumnType("float");
+
+                    b.HasKey("MatchId", "Subject");
+
+                    b.HasIndex("ModelVersionName");
+
+                    b.ToTable("Evaluations", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Evaluations_Forecast", "([ModelVersionName] IS NULL AND [ForecastCreatedAt] IS NULL AND [ForecastDataAsOf] IS NULL) OR ([ModelVersionName] IS NOT NULL AND [ForecastCreatedAt] IS NOT NULL AND [ForecastDataAsOf] IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_Evaluations_Score", "([ExactScore] IS NULL AND [GoalDifference] IS NULL) OR ([ExactScore] IS NOT NULL AND [GoalDifference] IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_Evaluations_Subject", "[Subject] IN (N'Model', N'MyPredictionBeforeReveal', N'MyPredictionFinal', N'UniformBaseline', N'LeagueFrequencyBaseline')");
+                        });
+                });
+
             modelBuilder.Entity("VerdyForecast.Infrastructure.Persistence.Rows.FetchLogRow", b =>
                 {
                     b.Property<int>("Id")
@@ -637,6 +695,71 @@ namespace VerdyForecast.Infrastructure.Persistence.Migrations
                     b.ToTable("FetchLogs", (string)null);
                 });
 
+            modelBuilder.Entity("VerdyForecast.Infrastructure.Persistence.Rows.ForecastRow", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseHiLo(b.Property<int>("Id"), "ForecastIds");
+
+                    b.Property<double>("AwayExpectedGoals")
+                        .HasColumnType("float");
+
+                    b.Property<double>("AwayRatingBefore")
+                        .HasColumnType("float");
+
+                    b.Property<double>("AwayWinProbability")
+                        .HasColumnType("float");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasPrecision(7)
+                        .HasColumnType("datetimeoffset(7)");
+
+                    b.Property<DateTimeOffset>("DataAsOf")
+                        .HasPrecision(7)
+                        .HasColumnType("datetimeoffset(7)");
+
+                    b.Property<double>("DrawProbability")
+                        .HasColumnType("float");
+
+                    b.Property<string>("EloStartSeason")
+                        .IsRequired()
+                        .HasMaxLength(7)
+                        .HasColumnType("nvarchar(7)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<double>("HomeExpectedGoals")
+                        .HasColumnType("float");
+
+                    b.Property<double>("HomeRatingBefore")
+                        .HasColumnType("float");
+
+                    b.Property<double>("HomeWinProbability")
+                        .HasColumnType("float");
+
+                    b.Property<int>("MatchId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ModelVersionName")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.PrimitiveCollection<string>("ScoreDistribution")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ModelVersionName");
+
+                    b.HasIndex("MatchId", "CreatedAt");
+
+                    b.ToTable("Forecasts", (string)null);
+                });
+
             modelBuilder.Entity("VerdyForecast.Infrastructure.Persistence.Rows.MatchExternalIdRow", b =>
                 {
                     b.Property<string>("Source")
@@ -659,6 +782,73 @@ namespace VerdyForecast.Infrastructure.Persistence.Migrations
                     b.ToTable("MatchExternalIds", (string)null);
                 });
 
+            modelBuilder.Entity("VerdyForecast.Infrastructure.Persistence.Rows.ModelVersionRow", b =>
+                {
+                    b.Property<string>("Name")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<double>("AwayIntercept")
+                        .HasColumnType("float");
+
+                    b.Property<bool>("BeatsBaselines")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTimeOffset>("CoefficientsDataCutoff")
+                        .HasPrecision(7)
+                        .HasColumnType("datetimeoffset(7)");
+
+                    b.Property<double>("EloCarryOver")
+                        .HasColumnType("float");
+
+                    b.Property<double>("EloHomeAdvantage")
+                        .HasColumnType("float");
+
+                    b.Property<double>("EloK")
+                        .HasColumnType("float");
+
+                    b.Property<double>("HomeIntercept")
+                        .HasColumnType("float");
+
+                    b.Property<double>("Slope")
+                        .HasColumnType("float");
+
+                    b.HasKey("Name");
+
+                    b.ToTable("ModelVersions", null, t =>
+                        {
+                            t.HasTrigger("TR_ModelVersions_NoUpdateOrDelete");
+
+                            t.HasCheckConstraint("CK_ModelVersions_CoefficientsDataCutoff", "DATEPART(TZOFFSET, [CoefficientsDataCutoff]) = 0");
+
+                            t.HasCheckConstraint("CK_ModelVersions_EloCarryOver", "[EloCarryOver] >= 0 AND [EloCarryOver] <= 1");
+
+                            t.HasCheckConstraint("CK_ModelVersions_EloHomeAdvantage", "[EloHomeAdvantage] >= 0 AND [EloHomeAdvantage] <= 400");
+
+                            t.HasCheckConstraint("CK_ModelVersions_EloK", "[EloK] > 0 AND [EloK] <= 100");
+
+                            t.HasCheckConstraint("CK_ModelVersions_Name", "DATALENGTH([Name]) > 0 AND [Name] NOT LIKE N'%[^-0-9A-Za-z._]%'");
+                        });
+
+                    b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+                });
+
+            modelBuilder.Entity("VerdyForecast.Infrastructure.Persistence.Rows.ProcessedMessageRow", b =>
+                {
+                    b.Property<Guid>("MessageId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("ProcessedAt")
+                        .HasPrecision(7)
+                        .HasColumnType("datetimeoffset(7)");
+
+                    b.HasKey("MessageId")
+                        .HasName("PK_ProcessedMessages");
+
+                    b.ToTable("ProcessedMessages", (string)null);
+                });
+
             modelBuilder.Entity("VerdyForecast.Infrastructure.Persistence.Rows.TeamExternalIdRow", b =>
                 {
                     b.Property<string>("Source")
@@ -679,6 +869,49 @@ namespace VerdyForecast.Infrastructure.Persistence.Migrations
                     b.HasIndex("TeamId");
 
                     b.ToTable("TeamExternalIds", (string)null);
+                });
+
+            modelBuilder.Entity("VerdyForecast.Infrastructure.Persistence.Rows.TeamRatingRow", b =>
+                {
+                    b.Property<string>("ModelVersionName")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<int>("MatchId")
+                        .HasColumnType("int");
+
+                    b.Property<double>("AwayAfter")
+                        .HasColumnType("float");
+
+                    b.Property<double>("AwayBefore")
+                        .HasColumnType("float");
+
+                    b.Property<int>("AwayTeamId")
+                        .HasColumnType("int");
+
+                    b.Property<double>("HomeAfter")
+                        .HasColumnType("float");
+
+                    b.Property<double>("HomeBefore")
+                        .HasColumnType("float");
+
+                    b.Property<int>("HomeTeamId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset>("Kickoff")
+                        .HasPrecision(7)
+                        .HasColumnType("datetimeoffset(7)");
+
+                    b.HasKey("ModelVersionName", "MatchId");
+
+                    b.HasIndex("AwayTeamId");
+
+                    b.HasIndex("HomeTeamId");
+
+                    b.HasIndex("MatchId");
+
+                    b.ToTable("TeamRatings", (string)null);
                 });
 
             modelBuilder.Entity("VerdyForecast.Domain.Matches.Match", b =>
@@ -803,6 +1036,35 @@ namespace VerdyForecast.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("VerdyForecast.Infrastructure.Persistence.Rows.EvaluationRow", b =>
+                {
+                    b.HasOne("VerdyForecast.Domain.Matches.Match", null)
+                        .WithMany()
+                        .HasForeignKey("MatchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("VerdyForecast.Infrastructure.Persistence.Rows.ModelVersionRow", null)
+                        .WithMany()
+                        .HasForeignKey("ModelVersionName")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("VerdyForecast.Infrastructure.Persistence.Rows.ForecastRow", b =>
+                {
+                    b.HasOne("VerdyForecast.Domain.Matches.Match", null)
+                        .WithMany()
+                        .HasForeignKey("MatchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("VerdyForecast.Infrastructure.Persistence.Rows.ModelVersionRow", null)
+                        .WithMany()
+                        .HasForeignKey("ModelVersionName")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("VerdyForecast.Infrastructure.Persistence.Rows.MatchExternalIdRow", b =>
                 {
                     b.HasOne("VerdyForecast.Domain.Matches.Match", null)
@@ -817,6 +1079,33 @@ namespace VerdyForecast.Infrastructure.Persistence.Migrations
                     b.HasOne("VerdyForecast.Domain.Teams.Team", null)
                         .WithMany()
                         .HasForeignKey("TeamId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("VerdyForecast.Infrastructure.Persistence.Rows.TeamRatingRow", b =>
+                {
+                    b.HasOne("VerdyForecast.Domain.Teams.Team", null)
+                        .WithMany()
+                        .HasForeignKey("AwayTeamId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("VerdyForecast.Domain.Teams.Team", null)
+                        .WithMany()
+                        .HasForeignKey("HomeTeamId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("VerdyForecast.Domain.Matches.Match", null)
+                        .WithMany()
+                        .HasForeignKey("MatchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("VerdyForecast.Infrastructure.Persistence.Rows.ModelVersionRow", null)
+                        .WithMany()
+                        .HasForeignKey("ModelVersionName")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
