@@ -182,6 +182,7 @@ public class EvaluatorTests
 
         var result = Evaluator.EvaluateMyPrediction(prediction, version, match, _verdy);
 
+        Evaluator.IsBeforeKickoff(prediction, version, match).ShouldBe(used);
         result.IsSuccess.ShouldBe(used);
         if (!used)
         {
@@ -210,6 +211,8 @@ public class EvaluatorTests
         snapshotTime.ShouldBe(match.Kickoff.Utc.AddMinutes(-90));
         MoveKickoffAndFinish(match, snapshotTime.AddTicks(-kickoffTicksFromSnapshot));
 
+        Evaluator.IsBeforeKickoff(prediction, MyPredictionVersion.BeforeModelReveal, match).ShouldBe(used);
+        Evaluator.IsBeforeKickoff(prediction, MyPredictionVersion.Final, match).ShouldBeFalse();
         Evaluator.EvaluateMyPrediction(prediction, MyPredictionVersion.BeforeModelReveal, match, _verdy).IsSuccess.ShouldBe(used);
         Evaluator.EvaluateMyPrediction(prediction, MyPredictionVersion.Final, match, _verdy).ShouldFailWith(EvaluationErrors.PredictionNotBeforeKickoff);
     }
@@ -231,7 +234,45 @@ public class EvaluatorTests
         prediction.Change(match, TeamOutcome.Draw, Make.TeamScoreOf(1, 1), null, new FakeTimeProvider(match.Kickoff.Utc.AddHours(-1))).ShouldSucceed();
         MoveKickoffAndFinish(match, prediction.EnteredAt.AddTicks(-kickoffTicksFromEntered));
 
+        Evaluator.IsBeforeKickoff(prediction, version, match).ShouldBe(used);
         Evaluator.EvaluateMyPrediction(prediction, version, match, _verdy).IsSuccess.ShouldBe(used);
+    }
+
+    [Fact]
+    public void IsBeforeKickoff_MatchNotFinished_JudgesOnlyByTime()
+    {
+        // 試合が終わっているかは見ない（書き出しは、終わった試合を先に選ぶ）。キックオフが入れた日時まで早まると、どちらの版も使わない
+        var match = VerdyHomeMatch();
+        var prediction = Predict(match, TeamOutcome.Win, Make.TeamScoreOf(2, 1));
+
+        Evaluator.IsBeforeKickoff(prediction, MyPredictionVersion.BeforeModelReveal, match).ShouldBeTrue();
+        Evaluator.IsBeforeKickoff(prediction, MyPredictionVersion.Final, match).ShouldBeTrue();
+
+        match.Reschedule(KickoffTime.From(prediction.EnteredAt)).ShouldSucceed();
+
+        match.Status.ShouldBe(MatchStatus.Scheduled);
+        Evaluator.IsBeforeKickoff(prediction, MyPredictionVersion.BeforeModelReveal, match).ShouldBeFalse();
+        Evaluator.IsBeforeKickoff(prediction, MyPredictionVersion.Final, match).ShouldBeFalse();
+    }
+
+    [Fact]
+    public void IsBeforeKickoff_DifferentMatch_Throws()
+    {
+        var match = VerdyHomeMatch();
+        var prediction = Predict(match, TeamOutcome.Win, Make.TeamScoreOf(2, 1));
+        var otherMatch = Make.ScheduledMatch(_verdy, _opponent).WithId(MatchIdValue + 1);
+
+        Should.Throw<ArgumentException>(() => Evaluator.IsBeforeKickoff(prediction, MyPredictionVersion.Final, otherMatch)).ParamName.ShouldBe("match");
+    }
+
+    [Fact]
+    public void IsBeforeKickoff_UndefinedVersion_Throws()
+    {
+        var match = VerdyHomeMatch();
+        var prediction = Predict(match, TeamOutcome.Win, Make.TeamScoreOf(2, 1));
+
+        Should.Throw<ArgumentOutOfRangeException>(() => Evaluator.IsBeforeKickoff(prediction, (MyPredictionVersion)99, match))
+            .ParamName.ShouldBe("version");
     }
 
     [Fact]

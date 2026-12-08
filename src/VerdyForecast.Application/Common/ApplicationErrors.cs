@@ -58,6 +58,11 @@ public static class ApplicationErrors
     /// </summary>
     public static readonly DomainError DatabaseUnavailable = new("database.unavailable", "DB につながりません。今月の無料枠を使い切ったか、DB が止まっています。");
 
+    /// <summary>
+    /// 学習用のスナップショットに書き出せる試合がない（終わった試合がまだない。作業指示書 4-2b）。今の状態によるので、API では 409 にする。
+    /// </summary>
+    public static readonly DomainError NothingToExport = new("snapshot.nothingToExport", "書き出せる試合がまだありません（終わった試合がありません）。");
+
     // 試合結果の取り込み（3-2c）で、取り込まなかった項目の理由。取り込みの結果に入れてログに出す（API では返さない）
 
     /// <summary>取得元での状態が、どれにも当てはまらない試合（没収試合など）。</summary>

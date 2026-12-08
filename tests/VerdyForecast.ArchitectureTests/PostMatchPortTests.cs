@@ -29,7 +29,7 @@ public class PostMatchPortTests
     {
         // 処理の結果は 7-3 がログに出す。モデルの予想の中身（確率、期待得点、Elo、スコアの分布）は、ログから見えないように入れない
         // （脅威モデルの T11。予想を見せるのは「モデルの予想を見る」操作だけ）。プロパティの型を、入れ子の型や一覧の中身までたどって確かめる
-        var types = ReachableAppTypes(typeof(MatchEventProcessing));
+        var types = ReachableAppTypes.Of(typeof(MatchEventProcessing));
 
         Assert.Contains(typeof(ForecastStageSummary), types);
         Assert.DoesNotContain(typeof(ForecastUpdate), types);
@@ -45,36 +45,5 @@ public class PostMatchPortTests
         Assert.Contains(typeof(IEventPublisher), parameters);
         Assert.Contains(typeof(IProcessedMessageStore), parameters);
         Assert.Matches(AllowedPattern, typeof(ProcessMatchEvent).FullName!);
-    }
-
-    // このアプリの型（VerdyForecast で始まる名前空間）のうち、公開のプロパティの型をたどって届く型（Nullable、ジェネリックの型引数、配列の中身も見る）
-    private static HashSet<Type> ReachableAppTypes(Type root)
-    {
-        var found = new HashSet<Type>();
-        var pending = new Stack<Type>([root]);
-        while (pending.TryPop(out var type))
-        {
-            if (type.IsGenericType || type.IsArray)
-            {
-                foreach (var inner in type.IsArray ? [type.GetElementType()!] : type.GetGenericArguments())
-                {
-                    pending.Push(inner);
-                }
-
-                continue;
-            }
-
-            if (type.Namespace?.StartsWith("VerdyForecast.", StringComparison.Ordinal) != true || !found.Add(type))
-            {
-                continue;
-            }
-
-            foreach (var property in type.GetProperties())
-            {
-                pending.Push(property.PropertyType);
-            }
-        }
-
-        return found;
     }
 }

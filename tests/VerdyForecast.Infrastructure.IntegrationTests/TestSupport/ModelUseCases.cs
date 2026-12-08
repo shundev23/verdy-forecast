@@ -7,6 +7,7 @@ using VerdyForecast.Application.Ports;
 using VerdyForecast.Application.PostMatch;
 using VerdyForecast.Application.Predictions;
 using VerdyForecast.Application.Ratings;
+using VerdyForecast.Application.Snapshots;
 using VerdyForecast.Infrastructure.Persistence;
 
 namespace VerdyForecast.Infrastructure.IntegrationTests.TestSupport;
@@ -42,6 +43,20 @@ internal sealed class ModelUseCases(AsyncServiceScope scope, VerdyTeamSettings v
 
     public SaveMyPrediction SaveMyPrediction =>
         new(Get<IMatchRepository>(), Get<ITeamRepository>(), Get<IMyPredictionRepository>(), Get<IAuditLog>(), UnitOfWork, verdyTeam, clock);
+
+    public ExportSnapshot ExportSnapshot =>
+        new(
+            Get<IMatchRepository>(),
+            Get<ITeamRepository>(),
+            Get<IForecastRepository>(),
+            Get<IMyPredictionRepository>(),
+            Get<IEvaluationRepository>(),
+            Get<IMatchReviewRepository>(),
+            Get<IPlayerRepository>(),
+            Get<ITagRepository>(),
+            Get<ISnapshotStore>(),
+            verdyTeam,
+            clock);
 
     public ImportSeason ImportSeason(StubMatchResultSource source) =>
         new(source, Get<IRawDataStore>(), Get<IFetchLog>(), Get<IMatchRepository>(), Get<ITeamRepository>(), UnitOfWork, new MatchResultSourceSettings(source.Name), clock);

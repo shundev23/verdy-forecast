@@ -61,7 +61,7 @@ public class DependencyInjectionTests(TestDatabase database) : IClassFixture<Tes
         {
             typeof(IPlayerRepository), typeof(ITagRepository), typeof(IMyPredictionRepository), typeof(IMatchReviewRepository), typeof(IAuditLog),
             typeof(IModelVersionRepository), typeof(IForecastRepository), typeof(ITeamRatingRepository), typeof(IEvaluationRepository),
-            typeof(IProcessedMessageStore), typeof(IRawDataStore),
+            typeof(IProcessedMessageStore), typeof(IRawDataStore), typeof(ISnapshotStore),
         })
         {
             first.ServiceProvider.GetRequiredService(port).ShouldBeSameAs(first.ServiceProvider.GetRequiredService(port));
@@ -70,7 +70,7 @@ public class DependencyInjectionTests(TestDatabase database) : IClassFixture<Tes
     }
 
     [Fact]
-    public void AddVerdyForecastBlobStorage_WithACredential_ResolvesTheRawDataStore()
+    public void AddVerdyForecastBlobStorage_WithACredential_ResolvesTheBlobStores()
     {
         // 本番のつなぎ方（マネージド ID の資格情報）。登録だけでは、Blob にも DB にもつながない
         using var provider = new ServiceCollection()
@@ -80,6 +80,7 @@ public class DependencyInjectionTests(TestDatabase database) : IClassFixture<Tes
         using var scope = provider.CreateScope();
 
         scope.ServiceProvider.GetRequiredService<IRawDataStore>().ShouldBeOfType<BlobRawDataStore>();
+        scope.ServiceProvider.GetRequiredService<ISnapshotStore>().ShouldBeOfType<BlobSnapshotStore>();
     }
 
     [Fact]

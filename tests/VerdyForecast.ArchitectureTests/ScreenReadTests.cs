@@ -1,12 +1,8 @@
-using System.Text.RegularExpressions;
-using ArchUnitNET.Fluent.Conditions;
 using ArchUnitNET.Fluent.Syntax.Elements.Types;
 using ArchUnitNET.xUnitV3;
 using VerdyForecast.Application.Ports;
 using static ArchUnitNET.Fluent.ArchRuleDefinition;
 using static VerdyForecast.ArchitectureTests.ProjectArchitecture;
-using GenericParameter = ArchUnitNET.Domain.GenericParameter;
-using IType = ArchUnitNET.Domain.IType;
 
 namespace VerdyForecast.ArchitectureTests;
 
@@ -271,33 +267,4 @@ public class ScreenReadTests
 
     private static GivenTypesConjunction CommonTypes() =>
         Types().That().ResideInNamespaceOrBelow("VerdyForecast.Application.Common");
-
-    // 使ってよいもの（名前空間、ポート、その取得自身の型）
-    private sealed class AllowList(string[] namespaces, string[] ports, string selfPattern)
-    {
-        public ConditionResult Check(IType type)
-        {
-            var notAllowed = type.Dependencies
-                .Select(dependency => dependency.Target)
-                .Where(target => target is not GenericParameter && IsOurs(target) && !IsAllowed(target))
-                .Select(target => target.FullName)
-                .Distinct()
-                .Order(StringComparer.Ordinal)
-                .ToList();
-
-            return new ConditionResult(type, notAllowed.Count == 0, "使ってよいもの以外に依存している: " + string.Join(", ", notAllowed));
-        }
-
-        // .NET の標準ライブラリや、コンパイラーが作る型は対象にしない（外部ライブラリは ExternalDependencyTests で確かめている）
-        private static bool IsOurs(IType target)
-        {
-            var ns = target.Namespace.FullName;
-            return ns == "VerdyForecast" || ns.StartsWith("VerdyForecast.", StringComparison.Ordinal);
-        }
-
-        private bool IsAllowed(IType target) =>
-            namespaces.Contains(target.Namespace.FullName)
-            || ports.Contains(target.FullName)
-            || Regex.IsMatch(target.FullName, selfPattern);
-    }
 }

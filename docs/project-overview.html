@@ -164,7 +164,7 @@
 
 <header>
   <h1>verdy-forecast 全体図</h1>
-  <p class="meta">最終更新: 2026-12-07（作業指示書 4-2a が終わった時点）</p>
+  <p class="meta">最終更新: 2026-12-08（作業指示書 4-2b が終わった時点）</p>
   <p>東京ヴェルディの次の試合について、勝ち・引き分け・負けの確率と予想スコアを出す個人用の Web アプリ。開発のステップが終わるたびに、この図を更新する。</p>
 </header>
 
@@ -191,7 +191,7 @@
         </tr>
         <tr><td>2</td><td>ドメイン（ルールと計算）</td><td><span class="chip done">2-1 済</span><span class="chip done">2-2 済</span><span class="chip done">2-3 済</span><span class="chip done">2-4 済</span><span class="chip done">2-5 済</span><span class="chip done">2-6 済</span><span class="chip done">2-7 済</span><span class="chip done">2-8 済</span><span class="chip done">完了確認 済（記録あり。合否は自分が判断）</span></td><td>D4〜D8 は決定済み（作業指示書 5.1）</td></tr>
         <tr><td>3</td><td>アプリケーション（ユースケース）</td><td><span class="chip done">3-1 済</span><span class="chip done">3-2a 済</span><span class="chip done">3-2b-1 済</span><span class="chip done">3-2b-2 済</span><span class="chip done">3-2b-3 済</span><span class="chip done">3-2c-1 済</span><span class="chip done">3-2c-2 済</span><span class="chip done">3-2d-1 済</span><span class="chip done">3-2d-2 済</span><span class="chip done">3-2e 済</span><span class="chip done">3-3 済</span><span class="chip done">完了確認 済（記録あり。合否は自分が判断）</span></td><td>D9、D10 は決定済み（作業指示書 5.1）</td></tr>
-        <tr><td>4</td><td>インフラストラクチャ（SQL、Blob、API-Football、AI Language）</td><td><span class="chip done">4-1a 済</span><span class="chip done">4-1b-1 済</span><span class="chip done">4-1b-2 済</span><span class="chip done">4-1c 済</span><span class="chip done">4-2a 済</span><span class="chip doing">4-2b 次</span></td><td>—</td></tr>
+        <tr><td>4</td><td>インフラストラクチャ（SQL、Blob、API-Football、AI Language）</td><td><span class="chip done">4-1a 済</span><span class="chip done">4-1b-1 済</span><span class="chip done">4-1b-2 済</span><span class="chip done">4-1c 済</span><span class="chip done">4-2a 済</span><span class="chip done">4-2b 済</span><span class="chip doing">4-3 次</span></td><td>—</td></tr>
         <tr><td>5</td><td>API（BFF とエンドポイント）</td><td><span class="chip">未着手</span></td><td>D11</td></tr>
         <tr><td>6</td><td>画面</td><td><span class="chip">未着手</span></td><td>D12、D13</td></tr>
         <tr><td>7</td><td>試合後の処理（Azure Functions）</td><td><span class="chip">未着手</span></td><td>D14</td></tr>
@@ -277,7 +277,7 @@
 
       <rect class="box done" x="640" y="140" width="300" height="42" rx="8"/>
       <text class="t start" x="656" y="158">Infrastructure.IntegrationTests</text>
-      <text class="s start" x="656" y="174">→ Infrastructure（テスト381件・SQL Server と Azurite のコンテナ）</text>
+      <text class="s start" x="656" y="174">→ Infrastructure（テスト426件・SQL Server と Azurite のコンテナ）</text>
 
       <rect class="box done" x="640" y="190" width="300" height="42" rx="8"/>
       <text class="t start" x="656" y="208">Api.IntegrationTests</text>
@@ -297,7 +297,7 @@
     </svg>
     <figcaption>
       矢印は「参照する」向き。Api と Functions が Infrastructure を使ってよいのは、<code>Program.cs</code> での DI の登録だけ。
-      依存ルールは ArchitectureTests で自動チェックしている（層の向き、Program 以外からの Infrastructure の利用、外部ライブラリ、現在時刻の直接の読み取り、Infrastructure の生の SQL・値をログに出す設定・すぐに実行される削除と更新、モデルの計算と、予想・レーティングのユースケースが、自分の記録と答え合わせを参照しないこと、画面 S1〜S7 の取得が、取得ごとに使ってよいと決めた型（モデルの予想と、書き込みのポートやユースケースを含まない）だけに依存すること、どの取得も使ってよい Application.Common が、Domain の Common・Matches・Teams と ITeamRepository、ExternalId だけに依存すること）。あわせて、ポートのきまり、エラーの Code が層をまたいでも重ならないこと、キューのメッセージに ID・種類・日時しか入らないこと、メッセージを送るポートと処理済みの記録のポートを使うのは Application の中では PostMatch だけであること、監査ログに値やメモの本文を入れられないこと、Domain の読み戻し用の引数なしコンストラクターが private で、決めた型（自分の予想と写し、スタッツ）のほかにないこと（4-1b-1、4-1b-2）、予想とスコアの分布の読み戻しの作り方を Infrastructure だけが呼び、RatingTable.Restore を src から呼ばないこと（4-1c）、Infrastructure が Storage のクライアントを URI と資格情報でだけ作り、共有キー、接続文字列、SAS を使わないこと（4-2a）も確かめている。名前の先頭の <code>VerdyForecast.</code> は省略している。
+      依存ルールは ArchitectureTests で自動チェックしている（層の向き、Program 以外からの Infrastructure の利用、外部ライブラリ、現在時刻の直接の読み取り、Infrastructure の生の SQL・値をログに出す設定・すぐに実行される削除と更新、モデルの計算と、予想・レーティングのユースケースが、自分の記録と答え合わせを参照しないこと、画面 S1〜S7 の取得が、取得ごとに使ってよいと決めた型（モデルの予想と、書き込みのポートやユースケースを含まない）だけに依存すること、どの取得も使ってよい Application.Common が、Domain の Common・Matches・Teams と ITeamRepository、ExternalId だけに依存すること）。あわせて、ポートのきまり、エラーの Code が層をまたいでも重ならないこと、キューのメッセージに ID・種類・日時しか入らないこと、メッセージを送るポートと処理済みの記録のポートを使うのは Application の中では PostMatch だけであること、監査ログに値やメモの本文を入れられないこと、Domain の読み戻し用の引数なしコンストラクターが private で、決めた型（自分の予想と写し、スタッツ）のほかにないこと（4-1b-1、4-1b-2）、予想とスコアの分布の読み戻しの作り方を Infrastructure だけが呼び、RatingTable.Restore を src から呼ばないこと（4-1c）、Infrastructure が Storage のクライアントを URI と資格情報でだけ作り、共有キー、接続文字列、SAS を使わないこと（4-2a）、学習用のスナップショットの書き出しが、使ってよいと決めた型（読むだけのポートとスナップショットのポート。IUnitOfWork、監査ログ、タグの候補、ほかのユースケースを含まない）だけに依存し、書き出す型がメモの本文を持たず、スナップショットのポートを使うのは Application では書き出しだけであること（4-2b）も確かめている。名前の先頭の <code>VerdyForecast.</code> は省略している。
       Domain には Phase 2 のルールと計算（3-2 で、Elo の計算し直しの手順、バージョンの選び方と「参考値」の判定、見せる予想の選び方、モデルの予想を見せたときの予想の写し、答え合わせの組み立てと成績のまとめ、Elo の慣らしのシーズンの判定、試合結果の取り込みの決まりと、始まってから中断した試合の印、レビューに付けられるタグの決まり、背番号とタグの名前が重ならない決まりを追加。3-3 で、D10 のメモと予想スコアの上限、入れ間違いを止める上限、S6 の名前とキーワードに使えない文字の決まりを追加）、Application にはポート（3-1）と、自分の予想・試合後のレビュー・戦術タグの候補（3-2a）、予想の作り直しとレーティングの計算し直し（3-2b-1）、画面 S1・S2 の取得とモデルの予想を見る操作（3-2b-2）、答え合わせと成績のまとめ（3-2b-3）、試合結果の取り込みとシーズンを取り込んで計算し直す入口（3-2c-1）、試合後の処理のメッセージの処理（3-2c-2）、画面 S3・S6 の取得（3-2d-1）、画面 S5・S7 の取得と、終了した試合では自分の予想がなくてもモデルの予想を見せること（3-2d-2）、画面 S6 の選手名簿と戦術タグの登録と変更（3-2e）のユースケースがある（中身は下の表。3-3 で、入力の中の null と、S5 のシーズンの形の確かめを足した。4-1b-1 で、保存がぶつかったときと DB が使えないときの例外を Common に足した）。Infrastructure には EF Core の土台と、チーム・試合・取得を試した記録（4-1a）、選手・タグ・自分の予想・監査ログと、409 と 503 の例外への変換（4-1b-1）、試合後のレビュー（4-1b-2）、モデルの予想・モデルのバージョン・レーティングの記録・答え合わせの結果・処理済みのメッセージ（4-1c）。Api と Functions はまだ空。
       パッケージが入っているのは、Infrastructure（EF Core の SqlServer と、マイグレーションを作るときだけ使う Design）、ArchitectureTests（xUnit v3、ArchUnitNET）、Domain.Tests と Application.Tests（どちらも xUnit v3、Shouldly、Microsoft.Extensions.TimeProvider.Testing、カバレッジ用の coverlet.MTP）、Infrastructure（4-2a で Azure.Storage.Blobs も）、Infrastructure.IntegrationTests（同じものと、Testcontainers.MsSql、Testcontainers.Azurite）で、Domain と Application の本体は外部ライブラリを使わない。ユースケースのテストのポートは手書きのフェイクで、モックのライブラリは使わない。ほかのテストのパッケージは、そのプロジェクトで最初のテストを書くステップで入れる（MTP では、テストが0件だと失敗扱いになるため）。
       Domain のミューテーションテストは Stryker.NET（リポジトリ専用のツール）で、自分の PC で動かす（CI では動かさない）。
@@ -343,6 +343,7 @@
         <tr><td><code>IUnitOfWork</code></td><td>1回のユースケースの書き込みを、1つのトランザクションで保存する（DbContext は DI のスコープごとに1つで、1つのスコープで呼ぶ書き込みのユースケースは1つだけ。4-1a）。同時の保存がぶつかったら 409 の例外（自分の予想の rowversion の違反と、変えようとした行か消そうとした行がもうないとき（表を問わない）と、名前を挙げた一意の索引と主キーの違反（4-1b-1）と、採点と MVP から出場の記録への外部キーの違反（4-1b-2）と、処理済みのメッセージの主キーの違反（同じメッセージを2つの処理が同時に処理し、この主キーが最初にぶつかったとき。4-1c）だけ）</td><td>EF Core（4-1a 済）</td></tr>
         <tr><td><code>IMatchResultSource</code></td><td>全チームの試合の日程と結果の取得。受け取ること（受け取ったままのデータを返す）と、形式を確かめることを分ける（形式がおかしいデータの原本も残すため）。取得元での試合の状態は、予定・試合中・延期・中断・終わった・その他（中断は 3-2c-1 で足した）</td><td>API-Football（4-3）</td></tr>
         <tr><td><code>IRawDataStore</code></td><td>原本の保存と SHA-256 の記録（上書きしない。取り込みの成否や形式にかかわらず、すぐに保存する）</td><td>Blob と SQL（4-2a 済）</td></tr>
+        <tr><td><code>ISnapshotStore</code></td><td>学習用のスナップショットを表ごとの CSV にして保存し、ファイルごとの場所、SHA-256、行の数を記録する（上書きしない。すぐに保存する。中身を選ぶのは書き出しのユースケースで、終わった試合のものだけ。メモの本文は持たない）</td><td>Blob と SQL（4-2b 済）</td></tr>
         <tr><td><code>IFetchLogReader</code>、<code>IFetchLog</code></td><td>取得を試した記録（最後に取れた日時を出して、取得元が止まっているときに「データが古い」と知らせる。最後に試した記録で、同じタイマーの回の試合後の処理が取得元を1回だけ呼ぶ。3-2c-2）。読むメソッドだけの IFetchLogReader を、記録を足す IFetchLog が受け継ぎ、画面 S7 の取得には IFetchLogReader だけを渡す（記録を足すメソッドはすぐに保存するため。3-2d-2）</td><td>EF Core（4-1a 済。両方を同じクラスで）</td></tr>
         <tr><td><code>ISourceUsageReader</code></td><td>取得元を呼んだ回数の記録を読む（画面 S7 の無料枠の使用状況。1日ごとの回数と上限。記録するのは 4-3 のクライアントで、このポートは読むだけ。3-2d-2）</td><td>EF Core（4-3）</td></tr>
         <tr><td><code>ITagSuggester</code></td><td>試合後のメモから、戦術タグの候補になる語句を出す（マスタにある使用中のタグだけを採るのはユースケース。スタッツは渡さない）</td><td>Azure AI Language（4-4）</td></tr>
@@ -396,6 +397,7 @@
         <tr><td><code>MatchReviews</code>、<code>PlayerAppearances</code>、<code>PlayerRatings</code>、<code>MatchMvps</code>、<code>ReviewTags</code>、<code>MatchStats</code></td><td>試合後のレビュー（メモは2,000文字までで、索引を付けない）と、子の表（出場の記録、採点（1.0〜10.0）、MVP（主キーは試合と選手の組。1試合に1人は一意の索引）、タグ（選び方は決めた名前だけの CHECK）、スタッツ（入れたときだけ行がある））。採点と MVP は、出場の記録への外部キーで、出場した選手だけ。同時の保存がぶつかったら 409</td><td><span class="chip done">4-1b-2 済</span></td></tr>
         <tr><td><code>ModelVersions</code>、<code>Forecasts</code>、<code>TeamRatings</code>、<code>Evaluations</code>、<code>ProcessedMessages</code></td><td>モデルのバージョン（4-7 で自分が SQL で入れるので、Elo の設定の範囲と UTC の CHECK を付け、名前は英数字と - . _ だけ。行はトリガーで変えず消さない）、モデルの予想（足すだけ。予想の中身の列に一意の索引を付けない）、レーティングの記録（バージョンごとに置き換える）、答え合わせ（試合ごとに置き換える）、処理済みのメッセージ（処理の書き込みと同じ保存で入れる）。予想とレーティングと答え合わせの値は、double のまま丸めずに保存する</td><td><span class="chip done">4-1c 済</span></td></tr>
         <tr><td><code>RawDataRecords</code></td><td>取得データの原本の記録（Blob の <code>raw</code> コンテナの場所、SHA-256、大きさ、中身の形式、取得した日時。場所は大文字と小文字を区別して一意。原本は上書きせずに Blob に書き、記録は別の DbContext で、すぐに保存する。足すだけ）</td><td><span class="chip done">4-2a 済</span></td></tr>
+        <tr><td><code>SnapshotRecords</code></td><td>学習用のスナップショットのファイルの記録（Blob の <code>snapshots</code> コンテナの場所、書き出しの名前、SHA-256、大きさ、行の数、書き出した日時。1回の書き出しで表ごとに8行。場所は一意。全部のファイルを上書きせずに書いてから、別の DbContext で、すぐに保存する。足すだけ）</td><td><span class="chip done">4-2b 済</span></td></tr>
       </tbody>
     </table>
   </div>
@@ -738,9 +740,9 @@
         <tr><td><code>docs/threat-model.md</code></td><td>脅威モデル（守るもの、入口と信頼の境界、STRIDE の脅威32件と対策・テスト、受け入れるリスク）</td><td><span class="chip done">作成済み</span><span class="chip">確認済み（版 1.0）</span></td></tr>
         <tr><td><code>docs/evaluation-records/</code></td><td>評価の記録（評価手順書の11章のテンプレート）</td><td><span class="chip done">Phase 2 の完了確認（2026-11-28）</span><span class="chip done">Phase 3 の完了確認（2026-12-02）</span><span class="chip">リリース前は予定 9-4</span></td></tr>
         <tr><td><code>VerdyForecast.slnx</code></td><td>ソリューション（src と tests のフォルダ分け）</td><td><span class="chip done">作成済み</span></td></tr>
-        <tr><td><code>src/VerdyForecast.*</code>（5つ）</td><td>Domain、Application、Infrastructure、Api、Functions</td><td><span class="chip done">作成済み</span><span class="chip">Domain に Phase 2 のルールと計算、Application にポート（3-1）とユースケース（3-2a、3-2b-1、3-2b-2、3-2b-3、3-2c-1、3-2c-2、3-2d-1、3-2d-2、3-2e）と入力の検証（3-3）と、保存の 409 と 503 の例外（4-1b-1）。Infrastructure に EF Core の土台と、チーム・試合・取得を試した記録（4-1a）、選手・タグ・自分の予想・監査ログと、409 と 503 の例外への変換（4-1b-1）、試合後のレビュー（4-1b-2）、モデルの予想・モデルのバージョン・レーティングの記録・答え合わせの結果・処理済みのメッセージ（4-1c）、取得データの原本の Blob への保存と SHA-256 の記録（4-2a）。Api と Functions は空</span></td></tr>
+        <tr><td><code>src/VerdyForecast.*</code>（5つ）</td><td>Domain、Application、Infrastructure、Api、Functions</td><td><span class="chip done">作成済み</span><span class="chip">Domain に Phase 2 のルールと計算、Application にポート（3-1）とユースケース（3-2a、3-2b-1、3-2b-2、3-2b-3、3-2c-1、3-2c-2、3-2d-1、3-2d-2、3-2e）と入力の検証（3-3）と、保存の 409 と 503 の例外（4-1b-1）。Infrastructure に EF Core の土台と、チーム・試合・取得を試した記録（4-1a）、選手・タグ・自分の予想・監査ログと、409 と 503 の例外への変換（4-1b-1）、試合後のレビュー（4-1b-2）、モデルの予想・モデルのバージョン・レーティングの記録・答え合わせの結果・処理済みのメッセージ（4-1c）、取得データの原本の Blob への保存と SHA-256 の記録（4-2a）、学習用のスナップショットの書き出し（Application のユースケースと、Infrastructure の CSV と Blob への保存と記録。4-2b）。Api と Functions は空</span></td></tr>
         <tr><td><code>src/web/</code></td><td>React＋TypeScript（Vite）</td><td><span class="chip">予定 6-1</span></td></tr>
-        <tr><td><code>tests/VerdyForecast.*</code>（6つ）</td><td>.NET のテスト（単体、結合、依存ルール）</td><td><span class="chip done">作成済み</span><span class="chip">1983件（Domain 1044、Application 504、Infrastructure の結合テスト 381、依存ルールなど 54）</span></td></tr>
+        <tr><td><code>tests/VerdyForecast.*</code>（6つ）</td><td>.NET のテスト（単体、結合、依存ルール）</td><td><span class="chip done">作成済み</span><span class="chip">2062件（Domain 1049、Application 529、Infrastructure の結合テスト 426、依存ルールなど 58）</span></td></tr>
         <tr><td><code>tests/VerdyForecast.Domain.Tests/stryker-config.json</code></td><td>ミューテーションテスト（Stryker.NET）の設定。対象は Domain、MTP のランナー、並列数1、スコアが80%を下回ると失敗</td><td><span class="chip done">作成済み</span></td></tr>
         <tr><td><code>tests/e2e/</code></td><td>Playwright</td><td><span class="chip">予定 6-4</span></td></tr>
         <tr><td><code>Directory.Build.props</code></td><td>全プロジェクト共通の設定（.NET 10、警告をエラーに、コードスタイルをビルドで強制、ロックファイル、NuGetAudit）</td><td><span class="chip done">作成済み</span></td></tr>
@@ -770,6 +772,11 @@
         <tr><th>日付</th><th>ステップ</th><th>変わったこと</th></tr>
       </thead>
       <tbody>
+        <tr>
+          <td class="nowrap">2026-12-08</td>
+          <td class="nowrap">4-2b</td>
+          <td>学習用のスナップショットを、表ごとの CSV にして Blob Storage に書き出し、ファイルごとの場所、SHA-256、行の数を SQL Server の SnapshotRecords に記録するようにした（自分が頼んだときに書き出す。入口の API と画面は 5 章と 6 章）。入れるのは終わった試合のものだけで（終わっていない試合のモデルの予想を、自分の予想の前に見られないように）、試合は全チーム、モデルの予想（答え合わせに使ったものと、スコアの分布）、自分の予想（モデルの予想を見る前と最後の2つ。答え合わせと同じく、今のキックオフより前に入れて変えた版だけ）、答え合わせ、レビュー（出場の記録、採点、MVP、タグ、スタッツ）は、ヴェルディの終わった試合のもの。メモの本文は入れない（自分が決定）。書き出しは読むだけで DB に書き込まないことと、メモを持たないことを、依存ルールのテストで確かめる。CSV は UTF-8（BOM なし）、小数は元の値に戻せる形、日時は UTC で、表計算ソフトで開いても数式として動かないようにした。ファイルは <code>snapshots/{書き出した日時}/{表}.csv</code> に上書きせずに書き、全部を書いてから記録する。全テスト2,062件が成功（Domain 1,049、Application 529、Infrastructure の結合テスト 426、依存ルールなど 58）。大事な箇所を書き換えると狙ったテストが落ちることを、コードのレビューの前のコードのビルドできた66通りと、レビューのあとの30通り（直したところと、ビルドできなかったものの形を変えたもの）で確かめた。コードのレビューの指摘で、キックオフが取り込みで早まったときに、キックオフのあとに変えた自分の予想の版も書き出していたこと（判定を Domain にまとめ、答え合わせと同じ版だけにした）、CSV の期待値で取り違えに気づけない値を使っていたことなどを直した。次は 4-3。</td>
+        </tr>
         <tr>
           <td class="nowrap">2026-12-07</td>
           <td class="nowrap">4-2a</td>

@@ -42,6 +42,8 @@ public class NullArgumentTests
         ("EvaluationReport.Build", "evaluations", () => EvaluationReport.Build([], _verdy, null!)),
         ("Evaluator.EvaluateMyPrediction", "prediction", () => Evaluator.EvaluateMyPrediction(null!, MyPredictionVersion.Final, Scheduled(), _verdy)),
         ("Evaluator.EvaluateMyPrediction", "match", () => Evaluator.EvaluateMyPrediction(Prediction(), MyPredictionVersion.Final, null!, _verdy)),
+        ("Evaluator.IsBeforeKickoff", "prediction", () => Evaluator.IsBeforeKickoff(null!, MyPredictionVersion.Final, Scheduled())),
+        ("Evaluator.IsBeforeKickoff", "match", () => Evaluator.IsBeforeKickoff(Prediction(), MyPredictionVersion.Final, null!)),
         ("Evaluator.EvaluateModel(Forecast)", "forecast", () => Evaluator.EvaluateModel(null!, Scheduled())),
         ("Evaluator.EvaluateModel(Forecast)", "match", () => Evaluator.EvaluateModel(ForecastScenarioForecast(), null!)),
         ("VerdyMatchEvaluation.TargetsOf", "schedule", () => VerdyMatchEvaluation.TargetsOf(null!, _verdy)),
