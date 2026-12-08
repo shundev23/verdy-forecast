@@ -10,14 +10,14 @@
       │ マネージドID
       ├──> [Azure SQL（無料枠）]   試合・スタッツ・採点・予想などの本体
       ├──> [Blob Storage]          取得データの原本、学習用スナップショット
-      ├──> [Key Vault]             API-Football の APIキー
+      ├──> [Key Vault]             秘密情報（D1 で API キーを使わなくなった。入れるものが残るかは 4-5 で確かめる）
       └──> [Azure AI Language F0] 戦術タグの候補づくり
 
 [Azure Functions（Flex Consumption）：VerdyForecast.Functions]
       タイマー → 「試合が終わった」メッセージ → Storageのキュー
       → 結果の取り込み → 原本の保存 → レーティングと予想の再計算 → 答え合わせ
       │ マネージドID
-      └──> SQL / Blob / Queue / Key Vault / API-Football（許可リストのホストだけ）
+      └──> SQL / Blob / Queue / Key Vault / 試合データ API（自分のサブプロジェクト。許可リストのホストだけ。Entra ID のトークン）
 ```
 
 - 本体（API）はクリーンアーキテクチャ、試合後の処理の流れはイベント駆動にする。
@@ -73,7 +73,7 @@ verdy-forecast/
 |---|---|---|---|
 | Domain | なし（.NET の標準ライブラリだけ） | エンティティ、値オブジェクト、ルール（予想のロック、MVPの決定など）、計算（Elo、ポアソン、評価指標） | DB、HTTP、ファイル、設定、ログ、外部ライブラリ |
 | Application | Domain | ユースケース、ポート（リポジトリや外部データ取得のインターフェース）、入力の検証、DTO | EF Core、Azure SDK、HttpClient の具体的な実装 |
-| Infrastructure | Application、Domain | ポートの実装（EF Core、Blob、Queue、API-Football、AI Language、Key Vault） | 画面やエンドポイントの処理、ビジネスルール |
+| Infrastructure | Application、Domain | ポートの実装（EF Core、Blob、Queue、試合データ API、AI Language、Key Vault） | 画面やエンドポイントの処理、ビジネスルール |
 | Api | Application、Infrastructure（DI の登録だけ） | エンドポイント、認証（BFF）、セキュリティヘッダー、Reactの配信 | ビジネスルール、SQL |
 | Functions | Application、Infrastructure（DI の登録だけ） | トリガー（タイマー、キュー）と、ユースケースの呼び出し | ビジネスルール、SQL |
 
@@ -93,7 +93,7 @@ verdy-forecast/
 | `ITeamRatingRepository`、`IEvaluationRepository` | 試合ごとのレーティングの変化と、答え合わせの結果（計算し直したら置き換える。レーティングの計算の手順は、予想と同じ Domain の `EloReplay`。答え合わせの1行と対象は Domain の `MatchEvaluation` と `EvaluationSubject`） | EF Core |
 | `IAuditLog`、`IProcessedMessageStore` | 監査ログ（変わった項目は列挙型で、値とメモの本文は入れない）と、処理済みのメッセージ（二重処理の防止） | EF Core |
 | `IUnitOfWork` | 1回のユースケースの書き込みを、1つのトランザクションで保存する | EF Core |
-| `IMatchResultSource` | 全チームの試合の日程と結果の取得。受け取ること（受け取ったままのデータを返す）と、形式を確かめることを分ける | API-Football（だめなら Wikipedia や CSV に差し替える） |
+| `IMatchResultSource` | 全チームの試合の日程と結果の取得。受け取ること（受け取ったままのデータを返す）と、形式を確かめることを分ける | 自分の試合データ API（作業指示書 D1。契約は `docs/match-data-api.md`） |
 | `IRawDataStore` | 取得データの原本の保存と SHA-256 の記録（上書きしない。取り込みの成否や形式にかかわらず、すぐに保存する。4-2a で作った） | Blob Storage と SQL（`Storage/BlobRawDataStore`） |
 | `ISnapshotStore` | 学習用のスナップショットを表ごとの CSV にして保存し、ファイルごとの場所、SHA-256、行の数を記録する（上書きしない。すぐに保存する。中身を選ぶのは `Snapshots/ExportSnapshot` で、終わった試合のものだけを入れ、メモの本文は型に持たない。4-2b で作った） | Blob Storage と SQL（`Storage/BlobSnapshotStore`） |
 | `IFetchLogReader`、`IFetchLog` | 取得を試した記録（最後に取れた日時を出して、取得元が止まっているときに「データが古い」と知らせる。最後に試した記録で、同じタイマーの回の試合後の処理が取得元を1回だけ呼ぶ。すぐに保存する）。読むメソッドだけの `IFetchLogReader` を、記録を足す `IFetchLog` が受け継ぐ。画面の取得（S7）には `IFetchLogReader` だけを渡す（3-2d） | EF Core（両方を同じクラスで） |
