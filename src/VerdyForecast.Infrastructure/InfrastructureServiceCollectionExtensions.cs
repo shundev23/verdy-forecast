@@ -46,9 +46,9 @@ public static class InfrastructureServiceCollectionExtensions
     }
 
     /// <summary>
-    /// Blob Storage のポートの実装（取得データの原本。作業指示書 4-2a）を登録する。<see cref="AddVerdyForecastSql"/> のあとに呼ぶ（原本の記録を、
-    /// SQL の工場で作る DbContext で保存するため）。本番は、マネージド ID の資格情報でつなぐ（共有キーと接続文字列は使わない。security.md の A02、
-    /// 脅威モデルの T24）。URI と資格情報の読み込みは 4-5 で作る。コンテナは作らない（本番は Bicep で作る）。
+    /// Blob Storage のポートの実装（取得データの原本と、学習用のスナップショット。作業指示書 4-2a、4-2b）を登録する。
+    /// <see cref="AddVerdyForecastSql"/> のあとに呼ぶ（原本とスナップショットの記録を、SQL の工場で作る DbContext で保存するため）。
+    /// 本番は、マネージド ID の資格情報でつなぐ（共有キーと接続文字列は使わない。security.md の A02、脅威モデルの T24）。URI と資格情報の読み込みは 4-5 で作る。コンテナは作らない（本番は Bicep で作る）。
     /// </summary>
     /// <param name="services">登録先。</param>
     /// <param name="blobServiceUri">Blob のエンドポイント（https）。</param>
@@ -76,6 +76,9 @@ public static class InfrastructureServiceCollectionExtensions
         var rawContainer = client.GetBlobContainerClient(BlobRawDataStore.ContainerName);
         services.AddScoped<IRawDataStore>(provider =>
             new BlobRawDataStore(rawContainer, provider.GetRequiredService<IDbContextFactory<VerdyForecastDbContext>>()));
+        var snapshotContainer = client.GetBlobContainerClient(BlobSnapshotStore.ContainerName);
+        services.AddScoped<ISnapshotStore>(provider =>
+            new BlobSnapshotStore(snapshotContainer, provider.GetRequiredService<IDbContextFactory<VerdyForecastDbContext>>()));
         return services;
     }
 }

@@ -9,9 +9,10 @@ using VerdyForecast.Infrastructure.Storage;
 namespace VerdyForecast.Infrastructure.IntegrationTests.TestSupport;
 
 /// <summary>
-/// 結合テストの Blob Storage（Testcontainers の Azurite。作業指示書 4-2a）。Docker が要る。中身はメモリーに置き、コンテナを消すと消える。
-/// 使い方のデータ（テレメトリー）は送らない（--disableTelemetry。4-2a で自分が決定）。原本のコンテナ（raw）は、起動したときに作る
-/// （アプリはコンテナを作らない。本番は Bicep で作る）。テストクラスどうしは、取得元の名前と取得の ID で重ならない名前を使う。
+/// 結合テストの Blob Storage（Testcontainers の Azurite。作業指示書 4-2a、4-2b）。Docker が要る。中身はメモリーに置き、コンテナを消すと消える。
+/// 使い方のデータ（テレメトリー）は送らない（--disableTelemetry。4-2a で自分が決定）。原本のコンテナ（raw）とスナップショットのコンテナ
+/// （snapshots）は、起動したときに作る（アプリはコンテナを作らない。本番は Bicep で作る）。テストクラスどうしは、原本は取得元の名前と取得の ID で、
+/// スナップショットは書き出した日時（クラスごとに違う年）で、重ならない名前を使う。
 /// </summary>
 public sealed class AzuriteStorage : IAsyncLifetime
 {
@@ -34,12 +35,16 @@ public sealed class AzuriteStorage : IAsyncLifetime
     /// <summary>原本のコンテナ。</summary>
     public BlobContainerClient RawContainer => Client.GetBlobContainerClient(BlobRawDataStore.ContainerName);
 
+    /// <summary>スナップショットのコンテナ。</summary>
+    public BlobContainerClient SnapshotContainer => Client.GetBlobContainerClient(BlobSnapshotStore.ContainerName);
+
     public async ValueTask InitializeAsync()
     {
         using var timeout = new CancellationTokenSource(_startupTimeout);
         await _container.StartAsync(timeout.Token);
         _client = new BlobServiceClient(_container.GetConnectionString());
         await RawContainer.CreateIfNotExistsAsync(cancellationToken: timeout.Token);
+        await SnapshotContainer.CreateIfNotExistsAsync(cancellationToken: timeout.Token);
     }
 
     public ValueTask DisposeAsync() => _container.DisposeAsync();

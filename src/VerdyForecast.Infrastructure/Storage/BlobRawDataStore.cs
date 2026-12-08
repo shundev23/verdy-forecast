@@ -1,9 +1,7 @@
 using System.Globalization;
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
-using Azure;
 using Azure.Storage.Blobs;
-using Azure.Storage.Blobs.Models;
 using Microsoft.EntityFrameworkCore;
 using VerdyForecast.Application.Ports;
 using VerdyForecast.Infrastructure.Persistence;
@@ -17,7 +15,7 @@ namespace VerdyForecast.Infrastructure.Storage;
 /// <list type="bullet">
 /// <item>名前は {取得元}/{yyyy}/{MM}/{dd}/{取得の ID}.json（日付は取得した日時の UTC の日付）。取得元と取得の ID は、英数字で始まって
 /// 英数字で終わり、英数字と - _ . だけ（名前を外からの値で崩さないため。末尾の . は、名前のまとまりの終わりに置かない。違えばプログラムの誤りとして例外）。</item>
-/// <item>上書きしない（同じ名前の Blob がないときだけ書く）。同じ名前の Blob があり、中身が同じなら、書かずに記録へ進む（Blob への書き込みの
+/// <item>上書きしない（<see cref="BlobUpload"/>。同じ名前の Blob がないときだけ書く）。同じ名前の Blob があり、中身が同じなら、書かずに記録へ進む（Blob への書き込みの
 /// やり直しで、前の書き込みが届いていたとき）。中身が違えば例外。</item>
 /// <item>Blob に書いてから、記録を、工場で作る別の DbContext ですぐに保存する（取り込みの成否にかかわらず残すため。リポジトリの保存待ちの
 /// 変更は、一緒に保存しない）。Blob に書いたあとは、取り消されても記録を保存する（記録のない Blob を残さないため。取得を試した記録と同じ）。
@@ -46,7 +44,13 @@ internal sealed class BlobRawDataStore(BlobContainerClient container, IDbContext
         var location = ContainerName + "/" + blobName;
         var sha256 = Convert.ToHexStringLower(SHA256.HashData(document.Content.Span));
 
-        await UploadIfAbsentAsync(blobName, document, cancellationToken);
+        await BlobUpload.UploadIfAbsentAsync(
+            container,
+            blobName,
+            document.Content,
+            document.ContentType,
+            "同じ名前の原本が、違う中身ですでにあります（取得の ID の重なり。取得元の実装の誤り）: " + location,
+            cancellationToken);
 
         // Blob に書いたあとは、取り消されても記録を保存する（記録のない Blob を残さないため）
         await using var db = await contexts.CreateDbContextAsync(CancellationToken.None);
@@ -102,29 +106,4 @@ internal sealed class BlobRawDataStore(BlobContainerClient container, IDbContext
         && char.IsAsciiLetterOrDigit(value[0])
         && char.IsAsciiLetterOrDigit(value[^1])
         && value.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or '.');
-
-    private async Task UploadIfAbsentAsync(string blobName, RawDocument document, CancellationToken cancellationToken)
-    {
-        var blob = container.GetBlobClient(blobName);
-        var options = new BlobUploadOptions
-        {
-            Conditions = new BlobRequestConditions { IfNoneMatch = ETag.All },
-            HttpHeaders = new BlobHttpHeaders { ContentType = document.ContentType },
-        };
-        try
-        {
-            await blob.UploadAsync(BinaryData.FromBytes(document.Content), options, cancellationToken);
-        }
-        catch (RequestFailedException exception) when (exception.ErrorCode == BlobErrorCode.BlobAlreadyExists)
-        {
-            // 前の書き込みが届いていたとき（やり直し）だけ、書かずに進む。違う中身なら上書きせずに止める
-            var existing = await blob.DownloadContentAsync(cancellationToken);
-            if (!existing.Value.Content.ToMemory().Span.SequenceEqual(document.Content.Span))
-            {
-                throw new InvalidOperationException(
-                    "同じ名前の原本が、違う中身ですでにあります（取得の ID の重なり。取得元の実装の誤り）: " + ContainerName + "/" + blobName,
-                    exception);
-            }
-        }
-    }
 }

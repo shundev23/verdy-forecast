@@ -12,6 +12,7 @@ using VerdyForecast.Application.PostMatch;
 using VerdyForecast.Application.Predictions;
 using VerdyForecast.Application.Ratings;
 using VerdyForecast.Application.Reviews;
+using VerdyForecast.Application.Snapshots;
 using VerdyForecast.Application.Tags;
 using VerdyForecast.Application.Tests.Fakes;
 using VerdyForecast.Domain.Matches;
@@ -109,6 +110,8 @@ internal sealed class Harness
 
     public FakeEventPublisher Publisher { get; }
 
+    public FakeSnapshotStore Snapshots { get; } = new();
+
     /// <summary>予定の試合（ID 10）。指定しなければ、ヴェルディのホームの試合。</summary>
     public Match SeedScheduledMatch(TeamId? home = null, TeamId? away = null) =>
         Matches.Seed(Match.Schedule(Season.Create("2026-27").ShouldSucceed(), KickoffTime.From(Kickoff), home ?? Verdy, away ?? Opponent)
@@ -188,6 +191,9 @@ internal sealed class Harness
     public EvaluateMatches EvaluateMatches() => new(Matches, Teams, Forecasts, Predictions, Evaluations, Database, VerdySettings);
 
     public GetEvaluationSummary GetEvaluationSummary() => new(Matches, Teams, Evaluations, VerdySettings);
+
+    public ExportSnapshot ExportSnapshot() =>
+        new(Matches, Teams, Forecasts, Predictions, Evaluations, Reviews, Players, Tags, Snapshots, VerdySettings, Clock);
 
     public ImportSeason ImportSeason() => new(Source, RawData, FetchLog, Matches, Teams, Database, SourceSettings, Clock);
 

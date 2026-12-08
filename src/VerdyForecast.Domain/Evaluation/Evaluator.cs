@@ -22,8 +22,7 @@ public static class Evaluator
     /// <summary>
     /// 自分の予想の、指定した版を、ヴェルディから見た向きで答え合わせする（作業指示書 3-2b-3）。
     /// 版の中身は、見る前なら見せたときの写し（まだ見せていなければ今の予想）、最後なら今の予想。
-    /// 使うのは、入れた日時と、その版の中身にした日時が、どちらも今のキックオフより前のときだけ（キックオフの日時は、取り込みで
-    /// あとから早まることがあるため。脅威モデルの T10、評価手順書 9.4）。使えないときは <see cref="EvaluationErrors.PredictionNotBeforeKickoff"/>。
+    /// 使うのは、<see cref="IsBeforeKickoff"/> の版だけ。使えないときは <see cref="EvaluationErrors.PredictionNotBeforeKickoff"/>。
     /// 確率は、予想と一緒に保存した「評価に使う確率」（％がなければ D8 のルールで直した値）を使う。的中は、3択で選んだ結果が起きたかで判定する。
     /// </summary>
     public static Result<PredictionEvaluation> EvaluateMyPrediction(MyPrediction prediction, MyPredictionVersion version, Match match, TeamId verdyTeamId)
@@ -47,7 +46,7 @@ public static class Evaluator
             return Result.Failure<PredictionEvaluation>(EvaluationErrors.NotVerdyMatch);
         }
 
-        if (prediction.EnteredAt >= match.Kickoff.Utc || content.UpdatedAt >= match.Kickoff.Utc)
+        if (!IsBeforeKickoff(prediction, version, match))
         {
             return Result.Failure<PredictionEvaluation>(EvaluationErrors.PredictionNotBeforeKickoff);
         }
@@ -57,6 +56,24 @@ public static class Evaluator
             with { Hit = content.Choice == actual };
         var score = ForecastMetrics.CompareScores(content.PredictedScore, match.Score.ToTeamScore(verdySide.Value));
         return Result.Success(new PredictionEvaluation(outcome, score));
+    }
+
+    /// <summary>
+    /// 自分の予想の、指定した版が、今のキックオフより前のものか。入れた日時と、その版の中身にした日時が、どちらも今のキックオフより前のときだけ true
+    /// （キックオフの日時は、取り込みであとから早まることがあるため。脅威モデルの T10、評価手順書 9.4）。答え合わせ（<see cref="EvaluateMyPrediction"/>）と、
+    /// 学習用のスナップショットの書き出し（作業指示書 4-2b）は、この判定で使う版を選ぶ。試合が終わっているかは見ない。
+    /// </summary>
+    public static bool IsBeforeKickoff(MyPrediction prediction, MyPredictionVersion version, Match match)
+    {
+        ArgumentNullException.ThrowIfNull(prediction);
+        ArgumentNullException.ThrowIfNull(match);
+        if (prediction.MatchId != match.Id)
+        {
+            throw new ArgumentException("この予想とは別の試合です。", nameof(match));
+        }
+
+        var content = ContentOf(prediction, version);
+        return prediction.EnteredAt < match.Kickoff.Utc && content.UpdatedAt < match.Kickoff.Utc;
     }
 
     /// <summary>

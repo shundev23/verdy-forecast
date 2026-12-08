@@ -53,6 +53,9 @@ internal sealed class VerdyForecastDbContext(DbContextOptions<VerdyForecastDbCon
     /// <summary>取得データの原本の記録（原本は Blob。工場で作る別の DbContext で、すぐに保存する）。</summary>
     public DbSet<RawDataRecordRow> RawDataRecords => Set<RawDataRecordRow>();
 
+    /// <summary>学習用のスナップショットのファイルの記録（ファイルは Blob。工場で作る別の DbContext で、すぐに保存する）。</summary>
+    public DbSet<SnapshotRecordRow> SnapshotRecords => Set<SnapshotRecordRow>();
+
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
         configurationBuilder.Properties<TeamId>().HaveConversion<TeamIdConverter>();

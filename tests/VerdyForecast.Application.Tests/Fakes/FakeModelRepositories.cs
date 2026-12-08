@@ -13,9 +13,15 @@ internal sealed class FakeForecastRepository(FakeDatabase database) : IForecastR
 {
     public List<Forecast> Items { get; } = [];
 
+    /// <summary>試合ごとの一覧を頼まれた試合（頼まれた順）。</summary>
+    public List<MatchId> ListByMatchRequests { get; } = [];
+
     // 作った日時の順。同じ日時なら足した順（OrderBy は並びを保つので、足した順になる）
-    public Task<IReadOnlyList<Forecast>> ListByMatchAsync(MatchId matchId, CancellationToken cancellationToken) =>
-        Task.FromResult<IReadOnlyList<Forecast>>([.. Items.Where(f => f.MatchId == matchId).OrderBy(f => f.CreatedAt)]);
+    public Task<IReadOnlyList<Forecast>> ListByMatchAsync(MatchId matchId, CancellationToken cancellationToken)
+    {
+        ListByMatchRequests.Add(matchId);
+        return Task.FromResult<IReadOnlyList<Forecast>>([.. Items.Where(f => f.MatchId == matchId).OrderBy(f => f.CreatedAt)]);
+    }
 
     public Task AddAsync(Forecast forecast, CancellationToken cancellationToken)
     {
