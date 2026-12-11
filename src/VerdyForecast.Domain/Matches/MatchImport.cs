@@ -15,8 +15,9 @@ public sealed record MatchImportResult(bool Changed, DomainError? Discrepancy);
 /// <item>終わった試合は、スコアの訂正だけを反映する。キックオフと状態は変えず、取得元と違えば食い違いとして返す（自分で直す）。</item>
 /// <item>終わっていない試合は、キックオフの変更を結果より先に反映する（終わった試合は日時を変えられないので、先に結果を記録すると、早まったキックオフが残らない）。</item>
 /// <item>延期中の試合は、予定・試合中・終わったと届いたら、日時が同じでも決め直す（延期からは、日時を決め直さないと戻れないため）。</item>
-/// <item>日時が決まっていない（キックオフが null）と届いたら、中断なら中断、ほかは延期にする（古い日時で予想のロックが動かないように）。</item>
+/// <item>日時が決まっていない（キックオフが null）と届いたら、中断なら中断、ほかは延期にする（古い日時で予想のロックが動かないように。キックオフを過ぎた予定の試合が、予定か試合中のまま null になったときは、下の T33 の守りで止める）。</item>
 /// <item>中断と届いたら、中断の印を付ける（<see cref="Match.WasSuspended"/>。予想はロックしたままになり、答え合わせからも外れる）。</item>
+/// <item>キックオフを過ぎた予定の試合のキックオフが、延期や中断にならずに（予定か試合中のまま）後ろに動いたか、決まっていない（null）になったら、何も変えずに食い違いとして返す（予想を入れ直せる状態に戻さないため。脅威モデルの T33。null も止めるのは、延期にしたあとで後ろの日時に決め直されると、取得元が延期と言わないまま、予想を入れ直せる状態に戻るため。終わったと届いたら、結果を記録するために動かす。それまでロックしたままなので、後出しにはならない）。</item>
 /// </list>
 /// </summary>
 public static class MatchImport
@@ -44,7 +45,13 @@ public static class MatchImport
     }
 
     /// <summary>取り込み済みの試合に、取得元の値を反映する（決まりは、このクラスの説明のとおり）。</summary>
-    public static MatchImportResult Apply(Match match, Season season, TeamId homeTeamId, TeamId awayTeamId, SourceMatchState source)
+    /// <param name="match">取り込み済みの試合。</param>
+    /// <param name="season">取得元の試合のシーズン。</param>
+    /// <param name="homeTeamId">取得元の試合のホーム。</param>
+    /// <param name="awayTeamId">取得元の試合のアウェイ。</param>
+    /// <param name="source">取得元の試合の状態、キックオフ、スコア。</param>
+    /// <param name="now">今の日時（取り込みで読んだ時刻。キックオフを過ぎたかの判定に使う。キックオフちょうどは過ぎたとみなす）。</param>
+    public static MatchImportResult Apply(Match match, Season season, TeamId homeTeamId, TeamId awayTeamId, SourceMatchState source, DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(match);
         ArgumentNullException.ThrowIfNull(season);
@@ -54,10 +61,23 @@ public static class MatchImport
             return new MatchImportResult(Changed: false, ImportErrors.DifferentMatch);
         }
 
-        return match.Status == MatchStatus.Finished
-            ? ApplyToFinished(match, source)
+        if (match.Status == MatchStatus.Finished)
+        {
+            return ApplyToFinished(match, source);
+        }
+
+        return MovesLaterAfterKickoff(match, source, now)
+            ? new MatchImportResult(Changed: false, ImportErrors.KickoffMovedLaterAfterKickoff)
             : new MatchImportResult(ApplyToUnfinished(match, source), Discrepancy: null);
     }
+
+    // キックオフを過ぎた予定の試合のキックオフが、予定か試合中のまま、後ろに動いたか、決まっていない（null）になったか（脅威モデルの T33）。
+    // 延期と中断は、日時を決め直す正しい道なので止めない。早まったときは、どちらにしてもロックしたままなので止めない
+    private static bool MovesLaterAfterKickoff(Match match, SourceMatchState source, DateTimeOffset now) =>
+        match.Status == MatchStatus.Scheduled
+        && match.Kickoff.Utc <= now
+        && source.Status is SourceMatchStatus.Scheduled or SourceMatchStatus.InProgress
+        && (source.Kickoff is null || source.Kickoff.Utc > match.Kickoff.Utc);
 
     // 終わった試合は、スコアの訂正だけを反映する
     private static MatchImportResult ApplyToFinished(Match match, SourceMatchState source)

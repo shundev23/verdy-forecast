@@ -42,10 +42,11 @@ public sealed record SeasonImport(
 /// 順番は「受け取る → 原本を保存する → 形式を確かめる → 取り込む」（作業指示書 3-2「3-1 のポートを使うときに守ること」）。
 /// 取得を試したら、成否にかかわらず、途中の例外や取り消しで止まっても記録する（<see cref="IFetchLog"/>。原本と記録は、すぐに保存される）。
 /// 取得元から取れないときと、形式がおかしいときは、失敗にせず「取り込まなかった」（Skipped）で返し、前回までのデータで動き続ける（脅威モデルの T18）。
-/// 取り込み済みの試合があるシーズンで、そのシーズンの、設定の取得元の試合が1つも届かないときも、形式がおかしいとみなす
+/// 取り込み済みの試合があるシーズンで、そのシーズンの、設定の取得元の試合が1つも届かないとき（キックオフがシーズンの期間の外の試合は数えない）も、形式がおかしいとみなす
 /// （最後に取れた日時を進めて、データが新しいと誤って知らせないように）。
 /// 試合の状態に定義されていない値が入っていたら、取得元の実装の誤りなので、試合を変える前に例外にする（取得を試した記録は import.interrupted）。
 /// 試合は1つずつ、変える前に値を全部確かめ、取り込めないものと、取り込み済みの値との食い違いは、変えずに結果に入れる（ログに出す）。
+/// キックオフがシーズンの期間に入らない試合は、取り込まない（<see cref="Season.Contains"/>。取り込み済みの試合も変えない）。
 /// 試合1つの反映の決まりは Domain の <see cref="MatchImport"/>。チームの名前は取得元に合わせる。試合とチームは消さない。
 /// 取得元は1つだけ（<see cref="MatchResultSourceSettings"/>）。ほかの取得元の ID が入った試合は取り込まない。
 /// </summary>
@@ -79,15 +80,19 @@ public sealed class ImportSeason(
     {
         ArgumentNullException.ThrowIfNull(season);
 
-        // 取得を試した日時と、終わった試合のキックオフが今より前かを確かめる日時に使う（1回の取り込みで1回だけ読む）
-        var now = clock.GetUtcNow();
-        var fetched = await FetchAsync(season, now, cancellationToken);
+        // 取得を試した日時（受け取る前に読む）
+        var attemptedAt = clock.GetUtcNow();
+        var fetched = await FetchAsync(season, attemptedAt, cancellationToken);
         if (fetched.NotImportedReason is not null)
         {
             // 形式の確認で外した項目の説明は、取り込まなかったときも返す（ログで原因を追えるように）
             return new SeasonImport(StageOutcome.Skipped, fetched.NotImportedReason, 0, 0, 0, 0, fetched.Parsed?.RejectedItems ?? [], [], []);
         }
 
+        // 取り込みの判定（終わった試合のキックオフが今より前か、キックオフを過ぎた試合の守り（脅威モデルの T33））に使う日時。
+        // 受け取ったあとに読み直す（取得にかかった時間（タイムアウトとリトライ）の分、キックオフを過ぎたのに、過ぎる前とみなさないように）。
+        // 1回の取り込みの中では、同じ日時を使う
+        var now = clock.GetUtcNow();
         var parsed = fetched.Parsed!;
         var tally = new ImportTally();
         foreach (var item in parsed.Matches)
@@ -148,8 +153,13 @@ public sealed class ImportSeason(
     }
 
     // 取り込むシーズンの、設定の取得元の試合か（取り込み済みのシーズンで、これが1つも届かないときは、形式がおかしいとみなす）
+    // 取り込むシーズンの、設定の取得元の試合か。キックオフがシーズンの期間の外の試合は数えない（どれも期間の外なら、試合が届かないのと同じく、
+    // 形式がおかしいとみなす。前のシーズンの日程が届いたときなどに、最後に取れた日時を進めないように）
     private bool IsForSeason(ExternalMatch item, Season season) =>
-        IsFromConfiguredSource(item) && Season.Create(item.Season) is { IsSuccess: true } itemSeason && itemSeason.Value == season;
+        IsFromConfiguredSource(item)
+        && Season.Create(item.Season) is { IsSuccess: true } itemSeason
+        && itemSeason.Value == season
+        && (item.Kickoff is not { } kickoff || season.Contains(KickoffTime.From(kickoff)));
 
     private bool IsFromConfiguredSource(ExternalMatch item) =>
         item.Id.Source == sourceSettings.Name && item.Home.Id.Source == sourceSettings.Name && item.Away.Id.Source == sourceSettings.Name;
@@ -171,7 +181,7 @@ public sealed class ImportSeason(
             // 取り込み済みの試合のチームは、どちらも取り込み済み。取得元のチームが見つからなければ、別の試合になっている
             var applied = home is null || away is null
                 ? new MatchImportResult(Changed: false, ImportErrors.DifferentMatch)
-                : MatchImport.Apply(match, season, home.Id, away.Id, state.Value);
+                : MatchImport.Apply(match, season, home.Id, away.Id, state.Value, now);
             if (applied.Changed)
             {
                 tally.ChangedMatches.Add(match.Id);
@@ -283,6 +293,13 @@ public sealed class ImportSeason(
             return Result.Failure<SourceMatchState>(ApplicationErrors.ImportOtherSeason);
         }
 
+        // シーズンの期間に入らないキックオフは、日程の日時の誤りとみなす（取り込み済みの試合も変えない。脅威モデルの T15）
+        var kickoff = item.Kickoff is { } value ? KickoffTime.From(value) : null;
+        if (kickoff is not null && !season.Contains(kickoff))
+        {
+            return Result.Failure<SourceMatchState>(ImportErrors.KickoffOutsideSeason);
+        }
+
         // 得点は、終わった試合のものだけ使う（試合中や中断のときの途中のスコアは使わない）
         Score? score = null;
         if (item.Status == ExternalMatchStatus.Finished && item.HomeGoals is { } homeGoals && item.AwayGoals is { } awayGoals)
@@ -296,7 +313,6 @@ public sealed class ImportSeason(
             score = created.Value;
         }
 
-        var kickoff = item.Kickoff is { } value ? KickoffTime.From(value) : null;
         return SourceMatchState.Create(ToSourceStatus(item.Status), kickoff, score, now);
     }
 

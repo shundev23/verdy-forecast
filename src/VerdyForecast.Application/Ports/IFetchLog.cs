@@ -16,8 +16,8 @@ public sealed record FetchAttempt(string Source, DateTimeOffset AttemptedAt, str
 /// （取り込みのあとの段階の失敗は、ユースケースの失敗と、ログとアラートで気づく。作業指示書 3-2c）。
 /// 記録を足すメソッドを持たないので、画面の取得（S7「データの状況」）には、こちらだけを渡す（記録を足す <see cref="IFetchLog.RecordAsync"/> は、
 /// <see cref="IUnitOfWork"/> を通さずにすぐ保存するので、画面の取得が誤って書いても、保存の回数では気づけないため。作業指示書 3-2d）。
-/// S7 の失敗の有無は、最後に試した記録と最後に取れた記録から出す。S7 の「無料枠の使用状況」は、この記録ではなく、
-/// リトライも数える 4-3 の回数の記録から出す（<see cref="ISourceUsageReader"/>）。
+/// S7 の失敗の有無は、最後に試した記録と最後に取れた記録から出す。S7 の使用状況は、この記録ではなく、
+/// リトライも数える 4-3c の回数の記録から出す（<see cref="ISourceUsageReader"/>）。
 /// </summary>
 public interface IFetchLogReader
 {

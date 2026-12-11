@@ -97,7 +97,7 @@ verdy-forecast/
 | `IRawDataStore` | 取得データの原本の保存と SHA-256 の記録（上書きしない。取り込みの成否や形式にかかわらず、すぐに保存する。4-2a で作った） | Blob Storage と SQL（`Storage/BlobRawDataStore`） |
 | `ISnapshotStore` | 学習用のスナップショットを表ごとの CSV にして保存し、ファイルごとの場所、SHA-256、行の数を記録する（上書きしない。すぐに保存する。中身を選ぶのは `Snapshots/ExportSnapshot` で、終わった試合のものだけを入れ、メモの本文は型に持たない。4-2b で作った） | Blob Storage と SQL（`Storage/BlobSnapshotStore`） |
 | `IFetchLogReader`、`IFetchLog` | 取得を試した記録（最後に取れた日時を出して、取得元が止まっているときに「データが古い」と知らせる。最後に試した記録で、同じタイマーの回の試合後の処理が取得元を1回だけ呼ぶ。すぐに保存する）。読むメソッドだけの `IFetchLogReader` を、記録を足す `IFetchLog` が受け継ぐ。画面の取得（S7）には `IFetchLogReader` だけを渡す（3-2d） | EF Core（両方を同じクラスで） |
-| `ISourceUsageReader` | 取得元を呼んだ回数の記録を読む（画面 S7 の無料枠の使用状況。1日ごとの回数と上限。記録するのは 4-3 のクライアントで、このポートは読むだけ。3-2d） | EF Core（4-3。回数は API からも読める SQL に残す） |
+| `ISourceUsageReader` | 取得元を呼んだ回数の記録を読む（画面 S7 の使用状況。1日ごとの回数と上限。日の区切りは日本時間の0時。記録するのは 4-3c のクライアントで、このポートは読むだけ。3-2d） | EF Core（4-3c。回数は API からも読める SQL に残す） |
 | `ITagSuggester` | 試合後のメモから、戦術タグの候補になる語句を出す（マスタにある使用中のタグだけを採るのはユースケース。AI Language は文章だけを受け取るので、スタッツは渡さない。3-2 で決定） | Azure AI Language |
 | `IEventPublisher` | 「試合が終わった」などのメッセージを送る（その処理の書き込みを保存したあとに送る） | Storage のキュー |
 

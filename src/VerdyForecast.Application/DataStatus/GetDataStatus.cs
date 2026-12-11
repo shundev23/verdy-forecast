@@ -50,7 +50,7 @@ public sealed record DataStatusView(
 /// <summary>
 /// 画面 S7（データの状況）に、試合結果の取得の状況を出す（作業指示書 3-2d）。画面 S1 の「データが古い」も、この取得から出す。
 /// 読むだけで、何も書き込まない。取得を試した記録は、記録を足すメソッドを持たない読むだけのポート（<see cref="IFetchLogReader"/>）で読む
-/// （記録を足すメソッドはすぐに保存するので、画面の取得には渡さない）。無料枠の使用状況も、読むだけのポート（<see cref="ISourceUsageReader"/>）で読む。
+/// （記録を足すメソッドはすぐに保存するので、画面の取得には渡さない）。取得元を呼んだ回数（使用状況）も、読むだけのポート（<see cref="ISourceUsageReader"/>）で読む。
 /// 失敗を返さない（試合があるのにヴェルディのチームが見つからない設定の誤りも、状況の1つとして返す）。
 /// 取り込みの食い違いは出さない（ログで確かめる。作業指示書 3-2d）。
 /// </summary>
@@ -63,7 +63,7 @@ public sealed class GetDataStatus(
     VerdyTeamSettings verdyTeam,
     TimeProvider clock)
 {
-    /// <summary>無料枠の使用状況を返す日数（評価手順書8章の、月1回の確認に足りるように）。</summary>
+    /// <summary>使用状況を返す日数（評価手順書8章の、月1回の確認に足りるように）。</summary>
     public const int UsageDays = 31;
 
     public async Task<DataStatusView> ExecuteAsync(CancellationToken cancellationToken)
