@@ -5,5 +5,5 @@ namespace VerdyForecast.Application.Common;
 /// 名前は、取得を試した記録（<see cref="Ports.FetchAttempt"/>）に使い、受け取った原本と、取得元での ID の取得元が、この名前と同じかを確かめる。
 /// ヴェルディの取得元での ID（<see cref="VerdyTeamSettings"/>）の取得元も、この名前にする。
 /// </summary>
-/// <param name="Name">取得元の名前（例: api-football）。</param>
+/// <param name="Name">取得元の名前（例: j1-match-data）。</param>
 public sealed record MatchResultSourceSettings(string Name);

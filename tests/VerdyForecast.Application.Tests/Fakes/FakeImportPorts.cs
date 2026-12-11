@@ -30,6 +30,9 @@ internal sealed class FakeMatchResultSource(List<string> calls, TimeProvider clo
     /// <summary>形式を確かめるときに出す例外（null なら出さない）。</summary>
     public Exception? ParseException { get; set; }
 
+    /// <summary>受け取るあいだに動かすもの（時計を進めて、取得にかかった時間を表すなど。null なら何もしない）。</summary>
+    public Action? OnFetch { get; set; }
+
     /// <summary>形式の確かめに通った試合。</summary>
     public List<ExternalMatch> Matches { get; } = [];
 
@@ -47,6 +50,7 @@ internal sealed class FakeMatchResultSource(List<string> calls, TimeProvider clo
         calls.Add(FetchCall);
         FetchedSeasons.Add(season);
         cancellationToken.ThrowIfCancellationRequested();
+        OnFetch?.Invoke();
         if (FetchException is not null)
         {
             throw FetchException;

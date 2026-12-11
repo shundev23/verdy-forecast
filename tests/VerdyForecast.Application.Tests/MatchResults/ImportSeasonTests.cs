@@ -19,6 +19,10 @@ public class ImportSeasonTests
     private static readonly Season _season = Season.Create(SourceData.Season).ShouldSucceed();
     private static readonly DateTimeOffset _kickoff = Harness.Kickoff;
 
+    // 2026-27 シーズンの期間（日本時間の2026年7月1日0時から、2027年7月1日0時まで。終わりは含まない）
+    private static readonly DateTimeOffset _seasonStart = new(2026, 7, 1, 0, 0, 0, TimeSpan.FromHours(9));
+    private static readonly DateTimeOffset _seasonEnd = new(2027, 7, 1, 0, 0, 0, TimeSpan.FromHours(9));
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     // ===== 受け取る → 原本を保存する → 形式を確かめる、と取得を試した記録 =====
@@ -185,14 +189,18 @@ public class ImportSeasonTests
     [Theory]
     [InlineData("otherSeason")]
     [InlineData("otherSource")]
+    [InlineData("outsidePeriod")]
     public async Task Stage_OnlyMatchesOutsideImportedSeason_IsInvalidResponse(string kind)
     {
-        // 届いた試合が、どれも取り込むシーズンの、設定の取得元の試合でない（取得元の実装でシーズンの名前を取り違えたなど）。
-        // 試合が届かないのと同じく、形式がおかしいとみなす
+        // 届いた試合が、どれも取り込むシーズンの、設定の取得元の、シーズンの期間の中の試合でない（取得元の実装でシーズンの名前を取り違えた、
+        // 前のシーズンの日程を返したなど）。試合が届かないのと同じく、形式がおかしいとみなす（最後に取れた日時を進めない）
         var harness = CreateHarness();
-        harness.Source.Matches.Add(kind == "otherSeason"
-            ? SourceData.Scheduled(20, _kickoff.AddDays(7), SourceData.OtherTeam, SourceData.Verdy, season: "2025-26")
-            : SourceData.Scheduled(20, _kickoff.AddDays(7), SourceData.OtherTeam, SourceData.Verdy) with { Id = new ExternalId("other-source", "match-20") });
+        harness.Source.Matches.Add(kind switch
+        {
+            "otherSeason" => SourceData.Scheduled(20, _kickoff.AddDays(7), SourceData.OtherTeam, SourceData.Verdy, season: "2025-26"),
+            "otherSource" => SourceData.Scheduled(20, _kickoff.AddDays(7), SourceData.OtherTeam, SourceData.Verdy) with { Id = new ExternalId("other-source", "match-20") },
+            _ => SourceData.Scheduled(20, _seasonStart.AddMonths(-6), SourceData.OtherTeam, SourceData.Verdy),
+        });
 
         var import = await harness.ImportSeason().StageAsync(_season, Ct);
 
@@ -485,6 +493,9 @@ public class ImportSeasonTests
     [InlineData("otherSourceAway")]
     [InlineData("invalidSeason")]
     [InlineData("otherSeason")]
+    [InlineData("kickoffBeforeSeason")]
+    [InlineData("kickoffAfterSeason")]
+    [InlineData("finishedBeforeSeason")]
     [InlineData("negativeGoals")]
     [InlineData("tooManyGoals")]
     [InlineData("missingGoal")]
@@ -514,6 +525,9 @@ public class ImportSeasonTests
             "otherSourceAway" => (SourceData.Scheduled(20, past, team, verdy with { Id = otherSource }), ApplicationErrors.ImportOtherSource),
             "invalidSeason" => (SourceData.Scheduled(20, past, team, verdy, season: "2026/27"), MatchErrors.InvalidSeason),
             "otherSeason" => (SourceData.Scheduled(20, past, team, verdy, season: "2025-26"), ApplicationErrors.ImportOtherSeason),
+            "kickoffBeforeSeason" => (SourceData.Scheduled(20, _seasonStart.AddTicks(-1), team, verdy), ImportErrors.KickoffOutsideSeason),
+            "kickoffAfterSeason" => (SourceData.Scheduled(20, _seasonEnd, team, verdy), ImportErrors.KickoffOutsideSeason),
+            "finishedBeforeSeason" => (SourceData.Finished(20, _seasonStart.AddMonths(-2), team, verdy, 1, 0), ImportErrors.KickoffOutsideSeason),
             "negativeGoals" => (SourceData.Finished(20, past, team, verdy, -1, 0), MatchErrors.NegativeGoals),
             "tooManyGoals" => (SourceData.Finished(20, past, team, verdy, 21, 0), MatchErrors.TooManyGoals),
             "missingGoal" => (SourceData.Finished(20, past, team, verdy, 1, null), ImportErrors.FinishedWithoutScore),
@@ -579,7 +593,8 @@ public class ImportSeasonTests
             "swapped" => (SourceData.Finished(10, _kickoff, SourceData.Opponent, renamedVerdy, 2, 0), _season),
             "otherHome" => (SourceData.Finished(10, _kickoff, SourceData.OtherTeam, SourceData.Opponent, 2, 0), _season),
             "newAway" => (SourceData.Finished(10, _kickoff, renamedVerdy, SourceData.NewTeam(1), 2, 0), _season),
-            _ => (SourceData.Finished(10, _kickoff, renamedVerdy, SourceData.Opponent, 2, 0, season: "2027-28"), Season.Create("2027-28").ShouldSucceed()),
+            // 別のシーズンの試合は、そのシーズンの期間のキックオフで届く（期間の外なら、ここまで来ずに取り込まない）
+            _ => (SourceData.Scheduled(10, _kickoff.AddYears(1), renamedVerdy, SourceData.Opponent, season: "2027-28"), Season.Create("2027-28").ShouldSucceed()),
         };
         harness.Source.Matches.Add(item);
 
@@ -590,6 +605,115 @@ public class ImportSeasonTests
         (match.Status, match.Score, match.Kickoff.Utc).ShouldBe((MatchStatus.Scheduled, null, _kickoff));
         (await harness.Teams.FindAsync(Harness.Verdy, Ct)).ShouldNotBeNull().Name.ShouldBe(Make.NameOf("ヴェルディ"));
         harness.Teams.Items.Count.ShouldBe(3);
+    }
+
+    [Fact]
+    public async Task Stage_ExistingMatchMovedOutsideSeason_IsRejectedWithoutChange()
+    {
+        // 取り込み済みの試合でも、シーズンの期間の外に動いたと届いたら、日程の日時の誤りとみなして変えない（脅威モデルの T15）。
+        // 取り込むシーズンの試合が1つは届くように、期間の中の新しい試合（ID 20）も入れる
+        var harness = CreateHarness();
+        harness.Source.Matches.AddRange(
+        [
+            SourceData.Scheduled(10, _seasonEnd, SourceData.Verdy, SourceData.Opponent),
+            SourceData.Scheduled(20, _kickoff.AddDays(7), SourceData.OtherTeam, SourceData.Verdy),
+        ]);
+
+        var import = await harness.ImportSeason().StageAsync(_season, Ct);
+
+        ShouldMatch(import, new SeasonImport(StageOutcome.Changed, null, 0, 0, 1, 0, [], [new ImportIssue(SourceData.MatchId(10), ImportErrors.KickoffOutsideSeason)], []));
+        (StoredMatch(harness).Status, StoredMatch(harness).Kickoff.Utc).ShouldBe((MatchStatus.Scheduled, _kickoff));
+    }
+
+    [Fact]
+    public async Task Stage_FinishedMatchMovedOutsideSeason_IsRejectedNotDiscrepancy()
+    {
+        // 終わった試合でも、期間の外の日時で届いたら、日時の食い違い（FinishedKickoffDiffers）ではなく、取り込まなかった試合に入れる
+        // （スコアの訂正も反映しない）。取り込むシーズンの試合が1つは届くように、期間の中の新しい試合（ID 20）も入れる
+        var harness = CreateHarness();
+        harness.SetClockToKickoff(3 * 3600);
+        StoredMatch(harness).RecordResult(Score.Create(2, 1).ShouldSucceed()).ShouldSucceed();
+        harness.Source.Matches.AddRange(
+        [
+            SourceData.Finished(10, _seasonStart.AddTicks(-1), SourceData.Verdy, SourceData.Opponent, 3, 1),
+            SourceData.Scheduled(20, _kickoff.AddDays(7), SourceData.OtherTeam, SourceData.Verdy),
+        ]);
+
+        var import = await harness.ImportSeason().StageAsync(_season, Ct);
+
+        ShouldMatch(import, new SeasonImport(StageOutcome.Changed, null, 0, 0, 1, 0, [], [new ImportIssue(SourceData.MatchId(10), ImportErrors.KickoffOutsideSeason)], []));
+        (StoredMatch(harness).Kickoff.Utc, StoredMatch(harness).Score).ShouldBe((_kickoff, Score.Create(2, 1).ShouldSucceed()));
+    }
+
+    [Theory]
+    [InlineData(-1, true)]
+    [InlineData(0, false)]
+    [InlineData(3 * 3600, false)]
+    public async Task Stage_ScheduledMatchMovedLater_MovesOnlyBeforeKickoff(int secondsFromKickoff, bool expectedMoved)
+    {
+        // キックオフを過ぎた予定の試合が、延期や中断にならずに後ろに動いたと届いたら、日時を変えずに食い違いとして返す
+        // （予想を入れ直せる状態に戻さないため。脅威モデルの T33。キックオフちょうどは過ぎたとみなす）
+        var harness = CreateHarness();
+        harness.SetClockToKickoff(secondsFromKickoff);
+        harness.Source.Matches.Add(SourceData.Scheduled(10, _kickoff.AddDays(2), SourceData.Verdy, SourceData.Opponent));
+
+        var import = await harness.ImportSeason().StageAsync(_season, Ct);
+
+        ShouldMatch(import, expectedMoved
+            ? new SeasonImport(StageOutcome.Changed, null, 0, 0, 0, 1, [], [], [])
+            : new SeasonImport(StageOutcome.Unchanged, null, 0, 0, 0, 0, [], [], [new ImportIssue(SourceData.MatchId(10), ImportErrors.KickoffMovedLaterAfterKickoff)]));
+        (StoredMatch(harness).Status, StoredMatch(harness).Kickoff.Utc).ShouldBe((MatchStatus.Scheduled, expectedMoved ? _kickoff.AddDays(2) : _kickoff));
+    }
+
+    [Theory]
+    [InlineData(ExternalMatchStatus.Scheduled)]
+    [InlineData(ExternalMatchStatus.InProgress)]
+    public async Task Stage_ScheduledMatchUndecidedAfterKickoff_KeepsKickoffAndReportsDiscrepancy(ExternalMatchStatus status)
+    {
+        // キックオフを過ぎてから、延期や中断にならずに日時が決まっていない（null）と届いても、延期にしない
+        // （延期にすると、次の取り込みで後ろの日時に決め直されて、取得元が延期と言わないまま、予想を入れ直せる状態に戻るため。T33）
+        var harness = CreateHarness();
+        harness.SetClockToKickoff(3 * 3600);
+        harness.Source.Matches.Add(SourceData.WithStatus(10, null, SourceData.Verdy, SourceData.Opponent, status));
+
+        var import = await harness.ImportSeason().StageAsync(_season, Ct);
+
+        ShouldMatch(import, new SeasonImport(StageOutcome.Unchanged, null, 0, 0, 0, 0, [], [], [new ImportIssue(SourceData.MatchId(10), ImportErrors.KickoffMovedLaterAfterKickoff)]));
+        (StoredMatch(harness).Status, StoredMatch(harness).Kickoff.Utc).ShouldBe((MatchStatus.Scheduled, _kickoff));
+    }
+
+    [Fact]
+    public async Task Stage_KickoffPassesDuringFetch_TreatsKickoffAsPassed()
+    {
+        // 取得を始めたときはキックオフの前でも、受け取ったときに過ぎていれば、過ぎたとみなす
+        // （取得にかかった時間（タイムアウトとリトライ）の分、守りが外れないように。T33）。取得を試した日時は、受け取る前の日時
+        var harness = CreateHarness();
+        harness.SetClockToKickoff(-10);
+        harness.Source.OnFetch = () => harness.Clock.Advance(TimeSpan.FromSeconds(20));
+        harness.Source.Matches.Add(SourceData.Scheduled(10, _kickoff.AddDays(2), SourceData.Verdy, SourceData.Opponent));
+
+        var import = await harness.ImportSeason().StageAsync(_season, Ct);
+
+        import.Discrepancies.ShouldBe([new ImportIssue(SourceData.MatchId(10), ImportErrors.KickoffMovedLaterAfterKickoff)]);
+        StoredMatch(harness).Kickoff.Utc.ShouldBe(_kickoff);
+        harness.FetchLog.Attempts.ShouldHaveSingleItem().AttemptedAt.ShouldBe(_kickoff.AddSeconds(-10));
+    }
+
+    [Fact]
+    public async Task Stage_ScheduledMatchPostponedAfterKickoff_MovesThroughPostponed()
+    {
+        // 延期を通って決め直すのは、キックオフを過ぎていても止めない（延期と届いた回で延期にし、次の回で新しい日時に決め直す）
+        var harness = CreateHarness();
+        harness.SetClockToKickoff(3 * 3600);
+        harness.Source.Matches.Add(SourceData.WithStatus(10, null, SourceData.Verdy, SourceData.Opponent, ExternalMatchStatus.Postponed));
+        (await harness.ImportSeason().StageAsync(_season, Ct)).ChangedMatches.ShouldBe(1);
+        harness.Source.Matches.Clear();
+        harness.Source.Matches.Add(SourceData.Scheduled(10, _kickoff.AddDays(2), SourceData.Verdy, SourceData.Opponent));
+
+        var import = await harness.ImportSeason().StageAsync(_season, Ct);
+
+        (import.ChangedMatches, import.Discrepancies.Count).ShouldBe((1, 0));
+        (StoredMatch(harness).Status, StoredMatch(harness).Kickoff.Utc).ShouldBe((MatchStatus.Scheduled, _kickoff.AddDays(2)));
     }
 
     [Fact]

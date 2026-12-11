@@ -90,15 +90,16 @@ public class NullArgumentTests
         // 試合
         ("Match.Schedule", "season", () => Match.Schedule(null!, Make.KickoffAt(), _verdy, _opponent)),
         ("Match.Schedule", "kickoff", () => Match.Schedule(Make.SeasonOf(), null!, _verdy, _opponent)),
+        ("Season.Contains", "kickoff", () => Make.SeasonOf().Contains(null!)),
         ("Match.IsOpenForPredictions", "clock", () => Scheduled().IsOpenForPredictions(null!)),
         ("Match.Reschedule", "kickoff", () => Scheduled().Reschedule(null!)),
         ("Match.RecordResult", "score", () => Scheduled().RecordResult(null!)),
         // 日時が決まっていない状態でも（試合を作る前に失敗を返す道でも）、null のシーズンは例外にする
         ("MatchImport.Create", "season", () => MatchImport.Create(null!, _verdy, _opponent, SourceStateWithoutKickoff())),
         ("MatchImport.Create", "source", () => MatchImport.Create(Make.SeasonOf(), _verdy, _opponent, null!)),
-        ("MatchImport.Apply", "match", () => MatchImport.Apply(null!, Make.SeasonOf(), _verdy, _opponent, SourceState())),
-        ("MatchImport.Apply", "season", () => MatchImport.Apply(Scheduled(), null!, _verdy, _opponent, SourceState())),
-        ("MatchImport.Apply", "source", () => MatchImport.Apply(Scheduled(), Make.SeasonOf(), _verdy, _opponent, null!)),
+        ("MatchImport.Apply", "match", () => MatchImport.Apply(null!, Make.SeasonOf(), _verdy, _opponent, SourceState(), _beforeKickoff)),
+        ("MatchImport.Apply", "season", () => MatchImport.Apply(Scheduled(), null!, _verdy, _opponent, SourceState(), _beforeKickoff)),
+        ("MatchImport.Apply", "source", () => MatchImport.Apply(Scheduled(), Make.SeasonOf(), _verdy, _opponent, null!, _beforeKickoff)),
 
         // 選手
         ("Player.Register", "name", () => Player.Register(null!, Make.ShirtNumberOf(10), Position.Forward)),

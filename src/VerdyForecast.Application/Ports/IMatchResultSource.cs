@@ -3,7 +3,7 @@ using VerdyForecast.Domain.Matches;
 
 namespace VerdyForecast.Application.Ports;
 
-/// <summary>取得元での試合の状態。取得元ごとの表し方は、実装（Infrastructure）でこの6つに直す（振り分け方は作業指示書 3-2c の 4-3 への申し送り）。</summary>
+/// <summary>取得元での試合の状態。取得元の表し方は、実装（Infrastructure）でこの6つに直す（振り分け方は、試合データ API の契約 <c>docs/match-data-api.md</c> の5章）。</summary>
 public enum ExternalMatchStatus
 {
     /// <summary>予定（まだ始まっていない）</summary>
@@ -59,7 +59,7 @@ public sealed record ExternalMatch(
 public sealed record ParsedMatchResults(IReadOnlyList<ExternalMatch> Matches, IReadOnlyList<string> RejectedItems);
 
 /// <summary>
-/// 全チームの試合の日程と結果の取得（実装は API-Football。だめなら Wikipedia や CSV に差し替える）。
+/// 全チームの試合の日程と結果の取得（実装は、自分の試合データ API（サブプロジェクト j1-match-data）のクライアント。契約は <c>docs/match-data-api.md</c>。作業指示書 4-3b）。
 /// 取り込みは「受け取る → 原本を保存する（<see cref="IRawDataStore"/>）→ 形式を確かめる → 取り込む」の順にするため、
 /// 受け取ることと、形式を確かめることを分けている（形式がおかしいデータの原本も残すため）。
 /// 通信するホストは許可リストのものだけで、タイムアウトとリトライ、1日の回数の上限は実装が受け持つ。
